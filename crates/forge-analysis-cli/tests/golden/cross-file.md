@@ -16,7 +16,7 @@
 2. [Findings](#findings) (0) — What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
 3. [Entry points](#entry-points) (1) — What runs first: runtime and install entry files, and declared entries that do not match any analysed file.
 4. [Execution timeline](#execution-timeline) (6) — When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.
-5. [Effects](#effects) (2) — What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.
+5. [Effects](#effects) (3) — What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.
 6. [Data flows](#data-flows) (0) — Data from the network or a file that can reach code execution or a command, from where it enters to where it is used.
 7. [Install scripts and shell commands](#install-scripts-and-shell-commands) (0) — Every command a project file asks a tool or package manager to run (package.json scripts, editor tasks, agent hooks, git settings and more): when it runs, and the commands inside it that we could not follow.
 8. [Dependencies](#dependencies) (0) — Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.
@@ -48,8 +48,8 @@ What was analysed, whether the picture is complete, and one count for everything
 - Cross-file links made: 4
 - Unresolved facts not listed as open because their call was followed to its source: 1
 - Note: 2 of 7 functions are not reached from any entry point by a call, a callback or a name used as a value we could follow. They are listed in the function index and their facts are reported, but nothing says they run.
-- Facts found: 16
-- Facts by kind: 0 entry, 6 import, 3 call, 2 effect, 1 timer, 0 script, 0 dependency, 4 unresolved, 0 flow
+- Facts found: 17
+- Facts by kind: 0 entry, 6 import, 3 call, 3 effect, 1 timer, 0 script, 0 dependency, 4 unresolved, 0 flow
 
 [Back to the index](#index)
 
@@ -127,6 +127,10 @@ What the code does to the outside world: files, network, processes, environment 
 ### Deletes files (1)
 
 - `orphan.js:1` in top level of `orphan.js` (not reached from any entry): `/etc/x`
+
+### Reads environment variables (1)
+
+- `helper.js:1` in `helper` in `helper.js:1` (not reached from any entry): `HOME`
 
 [Back to the index](#index)
 
@@ -232,6 +236,8 @@ Every function with its lanes, effects, callers and the facts inside it. "Other 
 
 - top level at line 1: runs immediate
 - `helper` at line 1: not reached from an entry; also used as a value, so it may run from elsewhere
+  - can reach: reads environment variables
+  - facts: `fact:dde2489a4bd5c422`
 
 ### `main.js` (2)
 

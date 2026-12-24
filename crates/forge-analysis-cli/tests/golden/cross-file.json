@@ -46,7 +46,7 @@
       "number": 5,
       "title": "Effects",
       "explanation": "What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.",
-      "count": 2,
+      "count": 3,
       "anchor": "effects"
     },
     {
@@ -110,7 +110,7 @@
     "files_analysed": 5,
     "files_not_analysed": 0,
     "functions": 7,
-    "facts": 16,
+    "facts": 17,
     "links_made": 4,
     "unresolved_cleared_by_links": 1,
     "completeness": "incomplete",
@@ -161,7 +161,7 @@
       },
       {
         "kind": "effect",
-        "count": 2
+        "count": 3
       },
       {
         "kind": "timer",
@@ -396,6 +396,51 @@
             },
             "func": 0,
             "name": null,
+            "line": 1
+          },
+          "lanes": [],
+          "reachable": false
+        }
+      ]
+    },
+    {
+      "effect": "env_read",
+      "items": [
+        {
+          "id": "fact:dde2489a4bd5c422",
+          "at": {
+            "file": {
+              "text": "helper.js",
+              "truncated": false,
+              "original_len": 9,
+              "sha256": "a4d8ccc044b517c3e6e4f3018184274e17b469967bb55e07788cb0e2b280d034"
+            },
+            "start_line": 1,
+            "end_line": 1,
+            "start_byte": 34,
+            "end_byte": 50
+          },
+          "detail": {
+            "text": "HOME",
+            "truncated": false,
+            "original_len": 4,
+            "sha256": "36e65c39f83b8df92770b95b8cdad4947ebd58cc410ac6e8bbac7a21e8ce941c"
+          },
+          "url": null,
+          "in_fn": {
+            "file": {
+              "text": "helper.js",
+              "truncated": false,
+              "original_len": 9,
+              "sha256": "a4d8ccc044b517c3e6e4f3018184274e17b469967bb55e07788cb0e2b280d034"
+            },
+            "func": 1,
+            "name": {
+              "text": "helper",
+              "truncated": false,
+              "original_len": 6,
+              "sha256": "e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a"
+            },
             "line": 1
           },
           "lanes": [],
@@ -691,8 +736,15 @@
         "lanes": [],
         "reachable_from_entry": false,
         "escapes": true,
-        "direct_effects": [],
-        "transitive_effects": [],
+        "direct_effects": [
+          {
+            "effect": "env_read",
+            "fact": "fact:dde2489a4bd5c422"
+          }
+        ],
+        "transitive_effects": [
+          "env_read"
+        ],
         "unresolved": [],
         "unfollowed_calls": 0,
         "calls_followed_across_files": 0,
@@ -705,7 +757,9 @@
         "called_from": [],
         "followed_calls": [],
         "followed_called_from": [],
-        "facts": []
+        "facts": [
+          "fact:dde2489a4bd5c422"
+        ]
       },
       {
         "at": {

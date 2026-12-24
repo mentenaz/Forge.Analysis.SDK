@@ -155,6 +155,12 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
     let handles = handles::analyze_handles(&ret.program, sem.semantic.scoping());
     let mut matcher = Matcher { ctx: collector.ctx, catalog, sites: BTreeMap::new(), handles };
     matcher.visit_program(&ret.program);
+    for read in super::env::reads(&matcher.ctx, &ret.program) {
+        let detail = read.name.as_deref().map(Quoted::new);
+        let mut fact = StaticFact::new(FactKind::Effect, matcher.ctx.span(read.at), detail);
+        fact.effect = Some(Effect::EnvRead);
+        matcher.ctx.facts.push(fact);
+    }
 
     let flows = flow::find_flows(&ret.program, sem.semantic.scoping(), &matcher.sites);
     for hit in &flows {
@@ -2065,6 +2071,64 @@ function D(setB) { setB(1); } function E() { const [a, setC] = other(); setC(1);
         assert_eq!(effect(&f), Some((Effect::NetOut, Some("https://example.com".into()))));
         let f = run("a.js", r#"const tls = require("tls"); tls.connect(443, "example.com");"#);
         assert_eq!(effect(&f).map(|e| e.0), Some(Effect::NetOut));
+    }
+
+    // ---- environment reads ----
+
+    fn env(src: &str) -> Vec<Option<String>> {
+        let f = run("a.ts", src);
+        f.facts
+            .iter()
+            .filter(|x| x.effect == Some(Effect::EnvRead))
+            .map(|x| x.detail().map(|d| d.text().to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn a_read_of_one_variable_carries_its_name() {
+        for src in [
+            "process.env.TOKEN;",
+            "process.env['TOKEN'];",
+            "globalThis.process.env.TOKEN;",
+            "const p = process; p.env.TOKEN;",
+            "import p from 'node:process'; p.env.TOKEN;",
+            "require('process').env.TOKEN;",
+            "import { env } from 'process'; env.TOKEN;",
+            "const { TOKEN } = process.env;",
+            "(process.env as any).TOKEN;",
+            "process.env.TOKEN ||= 'x';",
+        ] {
+            assert_eq!(env(src), vec![Some("TOKEN".to_string())], "{src}");
+        }
+        assert_eq!(env("process.env[k];"), vec![Some("[k]".to_string())]);
+    }
+
+    #[test]
+    fn a_read_of_the_whole_environment_carries_no_name() {
+        for src in [
+            "JSON.stringify(process.env);",
+            "const e = process.env; e.TOKEN;",
+            "const x = { ...process.env };",
+            "const { env } = process; env.TOKEN;",
+            "import { env } from 'process'; send(env);",
+        ] {
+            assert_eq!(env(src), vec![None], "{src}");
+        }
+    }
+
+    #[test]
+    fn writing_a_variable_is_not_a_read_and_a_local_process_is_not_the_process() {
+        for src in [
+            "process.env.A = '1';",
+            "process.env['A'] = '1';",
+            "delete process.env.A;",
+            "process.env = {};",
+            "function f(process) { return process.env.A; }",
+            "const process = { env: {} }; process.env.A;",
+            "config.env.A;",
+        ] {
+            assert!(env(src).is_empty(), "{src}: {:?}", env(src));
+        }
     }
 
     // ---- function summaries ----

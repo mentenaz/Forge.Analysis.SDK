@@ -58,6 +58,9 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   assignment. It means "may hold", with no ordering; a name that can hold two modules keeps the one that can do more. A
   reassigned name records its effect **and** `ambiguous_binding`. Not followed: across files (`module.exports = require(..)`),
   assignment to a property (`o.c = require(..)`), class fields, `process.binding`. Cases: `crates/forge-analysis/tests/modules.rs`.
+- **Environment reads** (`imports/env.rs`): `process.env` through any name for `process` or `env`. The detail is the
+  variable name, nothing for the whole environment, `[key]` for a computed one. Writing or deleting a variable is not
+  recorded. Before 24 Dec 2026 none were recorded, although the catalog listed `process.env`.
 - **Reading order** (`ReadOrder` in intake, `named_by` in `run.rs`): the size and count limits make order matter. Read first:
   `package.json`, files that run by themselves, and everything install hooks load (followed). Then declared entry points, then
   source, then built output (`out`, `dist`, `coverage`, `.next`, `.nuxt`; **not** `build`, which is often source), then the rest.

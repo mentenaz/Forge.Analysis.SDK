@@ -17,6 +17,7 @@ use oxc_semantic::Scoping;
 use std::collections::BTreeSet;
 mod flow;
 mod handles;
+mod env;
 mod reach;
 mod visitor;
 pub use flow::FlowHit;
