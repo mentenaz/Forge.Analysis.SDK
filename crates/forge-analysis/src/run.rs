@@ -3,9 +3,11 @@
 use forge_analysis_catalog::Catalog;
 use forge_analysis_core::imports::{
     analyze_config, analyze_file_full, analyze_package, is_config_manifest, link_project, Analysis, EntryWant,
-    FileIndex, LinkFile,
+    FileIndex, LinkFile, resolve_listed,
 };
-use forge_analysis_intake::{snapshot, snapshot_from_memory, IntakeError, MemFile, Options, SkipReason, Snapshot};
+use forge_analysis_intake::{
+    snapshot_from_memory_ordered, snapshot_ordered, IntakeError, MemFile, Options, ReadOrder, SkipReason, Snapshot,
+};
 use forge_analysis_report::{
     build, classify_path, is_auto_run_code, is_auto_run_config, BuildError, FileInput, NotAnalysedFile,
     NotAnalysedKind, Report, ReportInput,
@@ -95,17 +97,69 @@ fn skip_kind(r: &SkipReason) -> NotAnalysedKind {
     }
 }
 
+/// A file that runs by itself, so it and what it loads are read before the limits can bite.
+fn runs_by_itself(name: &str) -> bool {
+    name.rsplit('/').next() == Some("package.json")
+        || is_auto_run_code(name)
+        || is_auto_run_config(name)
+        || is_config_manifest(name)
+}
+
+/// The path as the linker reads it from a declaration: relative to the declaring file.
+fn relative(spec: &str) -> String {
+    if spec.starts_with("./") || spec.starts_with("../") || spec.starts_with('/') {
+        spec.to_string()
+    } else {
+        format!("./{spec}")
+    }
+}
+
+/// What a file read early names: the files its install hooks run and what those load (followed
+/// further), and the other entry points it declares (read early, not followed).
+fn named_by(catalog: &Catalog, name: &str, text: &str, all: &BTreeSet<String>) -> Vec<(String, bool)> {
+    let Some(path) = RelPath::new(name) else { return Vec::new() };
+    let entries = if name.rsplit('/').next() == Some("package.json") {
+        analyze_package(&path, text, false).map(|p| p.entries)
+    } else {
+        analyze_config(&path, text).map(|c| c.entries)
+    };
+    match entries {
+        Some(wants) => wants
+            .iter()
+            .filter_map(|w| {
+                let target = resolve_listed(all, w.from.as_quoted().text(), &relative(&w.spec))?;
+                Some((target.to_string(), w.install))
+            })
+            .collect(),
+        None => analyze_file_full(&path, text, catalog)
+            .map(|a| {
+                a.link
+                    .imports
+                    .iter()
+                    .filter_map(|e| Some((resolve_listed(all, name, &e.spec)?.to_string(), true)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    }
+}
+
 /// Reads a folder and returns the report. Never writes anything and never runs the code.
 pub fn analyze_folder(root: &Path, opts: &RunOptions) -> Result<Report, RunError> {
     let started = Instant::now();
-    let snap = snapshot(root, &opts.limits).map_err(RunError::Intake)?;
+    let catalog = Catalog::node_defaults();
+    let follow = |name: &str, text: &str, all: &BTreeSet<String>| named_by(&catalog, name, text, all);
+    let order = ReadOrder { first: &runs_by_itself, follow: &follow };
+    let snap = snapshot_ordered(root, &opts.limits, &order).map_err(RunError::Intake)?;
     analyze_snapshot(&snap, opts, started)
 }
 
 /// Analyses files held in memory. Same limits, same report, no disk access.
 pub fn analyze_files(files: Vec<MemFile>, opts: &RunOptions) -> Result<Report, RunError> {
     let started = Instant::now();
-    let snap = snapshot_from_memory(files, &opts.limits);
+    let catalog = Catalog::node_defaults();
+    let follow = |name: &str, text: &str, all: &BTreeSet<String>| named_by(&catalog, name, text, all);
+    let order = ReadOrder { first: &runs_by_itself, follow: &follow };
+    let snap = snapshot_from_memory_ordered(files, &opts.limits, &order);
     analyze_snapshot(&snap, opts, started)
 }
 
@@ -119,6 +173,8 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
     let mut wants: Vec<EntryWant> = Vec::new();
     let mut not_analysed: Vec<NotAnalysedFile> = Vec::new();
 
+    // Everything that exists, so that a file the limits left out is "not analysed", never "missing".
+    let known_files: BTreeSet<String> = all_files.iter().chain(snap.unread()).cloned().collect();
     let index = FileIndex::new(&all_files);
     let quick = opts.scope == Scope::Quick;
     let by_name: std::collections::BTreeMap<&str, &forge_analysis_intake::SnapshotFile> =
@@ -167,12 +223,7 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
                             continue; // `main`, `bin` and the like do not run by themselves
                         }
                         if quick {
-                            let spec = if w.spec.starts_with("./") || w.spec.starts_with("../") || w.spec.starts_with('/') {
-                                w.spec.clone()
-                            } else {
-                                format!("./{}", w.spec)
-                            };
-                            if let Some(target) = index.resolve(name, &spec).and_then(|t| by_name.get(t)) {
+                            if let Some(target) = index.resolve(name, &relative(&w.spec)).and_then(|t| by_name.get(t)) {
                                 work.push_back(target);
                             }
                         }
@@ -188,12 +239,7 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
                         continue; // someone has to start it
                     }
                     if quick {
-                        let spec = if w.spec.starts_with("./") || w.spec.starts_with("../") || w.spec.starts_with('/') {
-                            w.spec.clone()
-                        } else {
-                            format!("./{}", w.spec)
-                        };
-                        if let Some(target) = index.resolve(w.from.as_quoted().text(), &spec).and_then(|t| by_name.get(t)) {
+                        if let Some(target) = index.resolve(w.from.as_quoted().text(), &relative(&w.spec)).and_then(|t| by_name.get(t)) {
                             work.push_back(target);
                         }
                     }
@@ -259,7 +305,7 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
     }
 
     let link_files: Vec<LinkFile<'_>> = analysed.iter().map(|(p, a)| LinkFile { path: p, info: &a.link }).collect();
-    let linked = link_project(&link_files, &all_files, &wants);
+    let linked = link_project(&link_files, &known_files, &wants);
     let inputs: Vec<FileInput<'_>> =
         analysed.iter().map(|(_, a)| FileInput { facts: &a.file.facts, summaries: &a.summaries }).collect();
 

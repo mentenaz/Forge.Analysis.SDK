@@ -151,7 +151,8 @@ const EXTS: &[&str] =
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Res {
     File(usize),
-    NotAnalysed,
+    /// The path that matched among the files that are listed but not analysed.
+    NotAnalysed(String),
     Missing,
     Outside,
     Package,
@@ -180,7 +181,7 @@ impl Resolver<'_> {
             return Some(Res::File(i));
         }
         if self.all.contains(p) {
-            return Some(Res::NotAnalysed);
+            return Some(Res::NotAnalysed(p.to_string()));
         }
         None
     }
@@ -237,6 +238,10 @@ impl Resolver<'_> {
                 return r;
             }
         }
+        // Inside a folder that was not walked (listed with a `/` at its end): it may well exist.
+        if base.match_indices('/').any(|(i, _)| self.all.contains(&base[..=i])) {
+            return Res::NotAnalysed(base);
+        }
         Res::Missing
     }
 }
@@ -244,7 +249,7 @@ impl Resolver<'_> {
 fn reason_of(r: &Res) -> Option<UnlinkedReason> {
     match r {
         Res::File(_) | Res::Builtin => None,
-        Res::NotAnalysed => Some(UnlinkedReason::NotAnalysed),
+        Res::NotAnalysed(_) => Some(UnlinkedReason::NotAnalysed),
         Res::Missing => Some(UnlinkedReason::MissingFile),
         Res::Outside => Some(UnlinkedReason::OutsideRoot),
         Res::Package => Some(UnlinkedReason::ExternalPackage),
@@ -303,6 +308,16 @@ struct Out {
 
 pub fn link(files: &[LinkFile<'_>], all_files: &BTreeSet<String>, entries: &[usize]) -> Linked {
     link_seeded(files, all_files, entries, &[])
+}
+
+/// `FileIndex::resolve` for one lookup: it builds nothing, so it can be asked once per file while
+/// a folder is still being read.
+pub fn resolve_listed<'a>(all_files: &'a BTreeSet<String>, from: &str, spec: &str) -> Option<&'a str> {
+    let rs = Resolver { analysed: BTreeMap::new(), all: all_files };
+    match rs.resolve(&norm(from), spec) {
+        Res::NotAnalysed(path) => all_files.get(&path).map(String::as_str),
+        _ => None,
+    }
 }
 
 /// Finds which file a relative import points at, with the same rules the linker uses. A quick scan

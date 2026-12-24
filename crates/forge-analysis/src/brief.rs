@@ -259,7 +259,11 @@ pub fn brief(report: &Report) -> Brief {
         scope: report.header.scope,
         complete,
         reasons,
-        not_examined: report.overview.files_not_analysed,
+        // Including the items past the record limit, which are counted but not named.
+        not_examined: report
+            .overview
+            .files_not_analysed
+            .saturating_add(u32::try_from(report.not_analysed.unrecorded).unwrap_or(u32::MAX)),
         files_analysed: report.overview.files_analysed,
         untraced: count(untraced),
         findings,

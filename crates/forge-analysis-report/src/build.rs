@@ -350,21 +350,18 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
         }
     }
 
-    // A script's unfollowed commands are the shell-command facts on its own value span.
-    for s in &mut scripts {
-        let mut mine: Vec<&&StaticFact> = shell
-            .iter()
-            .filter(|f| f.at().file == s.at.file && f.at().start_byte == s.at.start_byte && f.at().end_byte == s.at.end_byte)
-            .collect();
-        mine.sort_by_key(|f| f.id().as_str().to_string());
-        // Source order is the order the facts were made in; keep that, not the id order.
-        let mut ordered: Vec<&StaticFact> = Vec::new();
-        for (_, f) in &facts {
-            if mine.iter().any(|m| m.id() == f.id()) {
-                ordered.push(*f);
-            }
+    // A script's unfollowed commands are the shell-command facts on its own value span, kept in the
+    // order the facts were made. Looked up by span: a project can hold thousands of scripts.
+    let mut commands: BTreeMap<(&str, u32, u32), Vec<Quoted>> = BTreeMap::new();
+    for f in shell {
+        if let Some(detail) = f.detail() {
+            let at = f.at();
+            commands.entry((at.file.as_quoted().text(), at.start_byte, at.end_byte)).or_default().push(detail.clone());
         }
-        s.unfollowed = ordered.iter().filter_map(|f| f.detail().cloned()).collect();
+    }
+    for s in &mut scripts {
+        let key = (s.at.file.as_quoted().text(), s.at.start_byte, s.at.end_byte);
+        s.unfollowed = commands.get(&key).cloned().unwrap_or_default();
     }
 
     timers.sort_by_key(|t| span_key(&t.at, &t.id));

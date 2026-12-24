@@ -51,7 +51,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 | `scope` | `full` (every file we can read as code) or `quick` (only the files that run by themselves). |
 | `complete` | True only when nothing that should have been read was left unread. Never true for a quick scan. |
 | `reasons` | At most 11, most serious first. Each is a `kind` and a `count`. A kind appears only when its count is above zero. |
-| `not_examined` | Files that were not read as code (documents, images, binaries, archives, build files not read yet, and in a quick scan every code file left out). Always present, even when zero. |
+| `not_examined` | Files that were not read as code (documents, images, binaries, archives, build files not read yet, and in a quick scan every code file left out). It includes skipped items past the record limit, which the report counts but does not name. Always present, even when zero. |
 | `files_analysed` | Code files that were read. |
 | `untraced` | Places where static analysis cannot say what happens (a computed `require`, a call whose target is unknown). Always present, even when zero. **It does not change the verdict**: almost every real project has some, and every one is listed in the report. Read it as a size: 3 and 300,000 are different projects. |
 | `findings` | What fixed rules concluded, one entry per rule that matched, most severe first. Always present, possibly empty. **It does not change the verdict.** See below. |

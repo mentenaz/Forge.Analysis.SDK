@@ -2,12 +2,16 @@
 //! Read-only by construction: nothing here opens a file for writing.
 //! Symlinks and junctions are never followed. Everything skipped is recorded with a reason.
 //!
+//! The folder is listed first and read second, because the size and count limits make the reading
+//! order matter: whatever is read last is what a large project loses. See `ReadOrder`.
+//!
 //! One exception to "ignored folders are not entered": inside a `.git` folder, `config` and the
 //! active files in `hooks` are read, because git runs them by itself (hooks, `core.fsmonitor`,
 //! `core.hooksPath`, aliases and filters in the config). The `.git` folder is still recorded once
 //! as ignored, so the rest of it stays counted as not read. The inert `*.sample` hooks are not read.
 
 use forge_analysis_schema::{Hash, Quoted, RelPath};
+use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -49,6 +53,82 @@ impl Default for Options {
                 ".cargo/config".to_string(),
                 "rust-toolchain".to_string(),
             ],
+        }
+    }
+}
+
+/// Which files a caller wants read before the limits can cut anything off. After those come the
+/// rest of the source files, then built output (`out`, `dist` and the like), then everything else.
+#[derive(Clone, Copy)]
+pub struct ReadOrder<'a> {
+    /// Read before everything else.
+    pub first: &'a dyn Fn(&str) -> bool,
+    /// Given a file just read ahead of its turn (path, text, every listed path), the files it names.
+    /// They are read next. The flag says whether to ask again about that file once it is read.
+    pub follow: &'a Follow<'a>,
+}
+
+pub type Follow<'a> = dyn Fn(&str, &str, &BTreeSet<String>) -> Vec<(String, bool)> + 'a;
+
+impl ReadOrder<'_> {
+    /// Every `package.json` first, nothing followed.
+    pub const PLAIN: ReadOrder<'static> = ReadOrder {
+        first: &|rel| rel.rsplit('/').next() == Some("package.json"),
+        follow: &|_, _, _| Vec::new(),
+    };
+}
+
+/// Folder names that usually hold built output.
+const BUILT_OUTPUT: &[&str] = &["out", "dist", "coverage", ".next", ".nuxt"];
+
+/// The place of a file among those not asked for by name: source, built output, the rest.
+fn tier(rel: &str, opts: &Options) -> u8 {
+    let (parents, name) = rel.rsplit_once('/').unwrap_or(("", rel));
+    if !(is_source(name, &opts.source_extensions) || keeps_text(rel, opts)) {
+        2
+    } else if parents.split('/').any(|d| BUILT_OUTPUT.contains(&d)) {
+        1
+    } else {
+        0
+    }
+}
+
+/// Hands out listed files in the order they are to be read.
+struct Queue {
+    names: Vec<String>,
+    all: BTreeSet<String>,
+    taken: Vec<bool>,
+    /// Files asked for by name, with whether to follow them.
+    wanted: VecDeque<(usize, bool)>,
+    rest: VecDeque<usize>,
+}
+
+impl Queue {
+    /// `names` must be sorted.
+    fn new(names: Vec<String>, opts: &Options, order: &ReadOrder<'_>) -> Queue {
+        let wanted = (0..names.len()).filter(|&i| (order.first)(&names[i])).map(|i| (i, true)).collect();
+        let mut rest: Vec<usize> = (0..names.len()).collect();
+        rest.sort_by_key(|&i| tier(&names[i], opts));
+        let all = names.iter().cloned().collect();
+        Queue { taken: vec![false; names.len()], all, names, wanted, rest: rest.into() }
+    }
+
+    fn next(&mut self) -> Option<(usize, bool)> {
+        while let Some((i, follow)) = self.wanted.pop_front().or_else(|| self.rest.pop_front().map(|i| (i, false))) {
+            if !std::mem::replace(&mut self.taken[i], true) {
+                return Some((i, follow));
+            }
+        }
+        None
+    }
+
+    fn follow(&mut self, i: usize, text: &str, order: &ReadOrder<'_>) {
+        for (path, again) in (order.follow)(&self.names[i], text, &self.all) {
+            if let Ok(j) = self.names.binary_search(&path) {
+                if !self.taken[j] {
+                    self.wanted.push_back((j, again));
+                }
+            }
         }
     }
 }
@@ -108,6 +188,7 @@ pub struct Snapshot {
     files: Vec<SnapshotFile>,
     skipped: Vec<Skipped>,
     skipped_dropped: u64,
+    unread: Vec<String>,
     total_bytes: u64,
     sha256: Hash,
 }
@@ -121,6 +202,11 @@ impl Snapshot {
     }
     pub fn skipped_dropped(&self) -> u64 {
         self.skipped_dropped
+    }
+    /// The path of everything that exists and was skipped, folders ending in `/`. Unlike `skipped`
+    /// this is complete, so that nothing skipped is ever taken for missing.
+    pub fn unread(&self) -> &[String] {
+        &self.unread
     }
     pub fn total_bytes(&self) -> u64 {
         self.total_bytes
@@ -166,6 +252,11 @@ fn is_sample(name: &str) -> bool {
 }
 
 pub fn snapshot(root: &Path, opts: &Options) -> Result<Snapshot, IntakeError> {
+    snapshot_ordered(root, opts, &ReadOrder::PLAIN)
+}
+
+/// `snapshot`, reading what the caller asks for first.
+pub fn snapshot_ordered(root: &Path, opts: &Options, order: &ReadOrder<'_>) -> Result<Snapshot, IntakeError> {
     let root_canon = fs::canonicalize(root).map_err(|e| IntakeError::Root(e.to_string()))?;
     if !root_canon.is_dir() {
         return Err(IntakeError::NotADirectory);
@@ -175,6 +266,9 @@ pub fn snapshot(root: &Path, opts: &Options) -> Result<Snapshot, IntakeError> {
     let mut skipped: Vec<(String, Skipped)> = Vec::new();
     let mut dropped = 0u64;
     let mut total = 0u64;
+    let mut unread: Vec<String> = Vec::new();
+    // The size comes with the folder listing; `None` if it could not be read.
+    let mut listed: Vec<(String, PathBuf, RelPath, Option<u64>)> = Vec::new();
     let mut stack: Vec<(PathBuf, String, usize, Walk)> = vec![(root_canon.clone(), String::new(), 0, Walk::Normal)];
 
     while let Some((dir, rel_dir, depth, walk)) = stack.pop() {
@@ -235,16 +329,20 @@ pub fn snapshot(root: &Path, opts: &Options) -> Result<Snapshot, IntakeError> {
                 let reason = SkipReason::Symlink {
                     target: Quoted::new(&target),
                 };
+                unread.push(rel.clone());
+                unread.push(format!("{rel}/"));
                 record(&mut skipped, &mut dropped, &rel, reason);
                 continue;
             }
             if is_reserved_name(&name) {
+                unread.push(rel.clone());
                 record(&mut skipped, &mut dropped, &rel, SkipReason::ReservedName);
                 continue;
             }
 
             if ft.is_dir() {
                 if opts.ignored_dirs.iter().any(|d| d == &name) {
+                    unread.push(format!("{rel}/"));
                     record(&mut skipped, &mut dropped, &rel, SkipReason::IgnoredDir);
                     if name == ".git" && walk == Walk::Normal && depth < opts.max_depth && inside(&root_canon, &path) {
                         stack.push((path, rel, depth + 1, Walk::GitDir));
@@ -252,10 +350,12 @@ pub fn snapshot(root: &Path, opts: &Options) -> Result<Snapshot, IntakeError> {
                     continue;
                 }
                 if depth + 1 > opts.max_depth {
+                    unread.push(format!("{rel}/"));
                     record(&mut skipped, &mut dropped, &rel, SkipReason::TooDeep);
                     continue;
                 }
                 if !inside(&root_canon, &path) {
+                    unread.push(format!("{rel}/"));
                     record(&mut skipped, &mut dropped, &rel, SkipReason::OutsideRoot);
                     continue;
                 }
@@ -265,108 +365,100 @@ pub fn snapshot(root: &Path, opts: &Options) -> Result<Snapshot, IntakeError> {
             }
 
             if !ft.is_file() {
+                unread.push(rel.clone());
                 record(&mut skipped, &mut dropped, &rel, SkipReason::NotRegular);
                 continue;
             }
             let rel_path = match RelPath::new(&rel) {
                 Some(p) => p,
                 None => {
+                    unread.push(rel.clone());
                     record(&mut skipped, &mut dropped, &rel, SkipReason::BadPath);
                     continue;
                 }
             };
             if !inside(&root_canon, &path) {
+                unread.push(rel.clone());
                 record(&mut skipped, &mut dropped, &rel, SkipReason::OutsideRoot);
                 continue;
             }
-            if files.len() >= opts.max_files {
-                record(&mut skipped, &mut dropped, &rel, SkipReason::FileCapReached);
-                continue;
-            }
-            let size = match entry.metadata() {
-                Ok(m) => m.len(),
-                Err(_) => {
-                    record(&mut skipped, &mut dropped, &rel, SkipReason::ReadError);
-                    continue;
-                }
-            };
-            if size > opts.max_file_bytes {
-                record(
-                    &mut skipped,
-                    &mut dropped,
-                    &rel,
-                    SkipReason::TooLarge { size },
-                );
-                continue;
-            }
-            if total.saturating_add(size) > opts.max_total_bytes {
-                record(
-                    &mut skipped,
-                    &mut dropped,
-                    &rel,
-                    SkipReason::TotalCapReached,
-                );
-                continue;
-            }
-
-            // Read once, hash the exact bytes read, never read the file again.
-            let bytes = match read_capped(&path, opts.max_file_bytes) {
-                Ok(Some(b)) => b,
-                Ok(None) => {
-                    // grew past the cap between the size check and the read
-                    record(
-                        &mut skipped,
-                        &mut dropped,
-                        &rel,
-                        SkipReason::TooLarge {
-                            size: size.max(opts.max_file_bytes + 1),
-                        },
-                    );
-                    continue;
-                }
-                Err(_) => {
-                    record(&mut skipped, &mut dropped, &rel, SkipReason::ReadError);
-                    continue;
-                }
-            };
-            let read_len = bytes.len() as u64;
-            total += read_len;
-            let sha256 = Hash::of(&bytes);
-
-            let (text, invalid_utf8) = if is_source(&name, &opts.source_extensions) || keeps_text(&rel, opts) {
-                match String::from_utf8(bytes) {
-                    Ok(s) => (Some(s), false),
-                    Err(e) => (
-                        Some(String::from_utf8_lossy(e.as_bytes()).into_owned()),
-                        true,
-                    ),
-                }
-            } else {
-                (None, false)
-            };
-
-            files.push((
-                rel,
-                SnapshotFile {
-                    path: rel_path,
-                    sha256,
-                    size: read_len,
-                    text,
-                    invalid_utf8,
-                },
-            ));
+            let size = entry.metadata().ok().map(|m| m.len());
+            listed.push((rel, path, rel_path, size));
         }
+    }
+
+    listed.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut queue = Queue::new(listed.iter().map(|l| l.0.clone()).collect(), opts, order);
+    while let Some((i, follow)) = queue.next() {
+        let (rel, path, rel_path, size) = &listed[i];
+        let name = rel.rsplit('/').next().unwrap_or(rel);
+        let mut skip = |reason: SkipReason, skipped: &mut Vec<(String, Skipped)>, dropped: &mut u64| {
+            unread.push(rel.clone());
+            record(skipped, dropped, rel, reason);
+        };
+        if files.len() >= opts.max_files {
+            skip(SkipReason::FileCapReached, &mut skipped, &mut dropped);
+            continue;
+        }
+        let Some(size) = *size else {
+            skip(SkipReason::ReadError, &mut skipped, &mut dropped);
+            continue;
+        };
+        if size > opts.max_file_bytes {
+            skip(SkipReason::TooLarge { size }, &mut skipped, &mut dropped);
+            continue;
+        }
+        if total.saturating_add(size) > opts.max_total_bytes {
+            skip(SkipReason::TotalCapReached, &mut skipped, &mut dropped);
+            continue;
+        }
+
+        // Read once, hash the exact bytes read, never read the file again.
+        let bytes = match read_capped(path, opts.max_file_bytes) {
+            Ok(Some(b)) => b,
+            Ok(None) => {
+                // grew past the cap between the size check and the read
+                let size = size.max(opts.max_file_bytes + 1);
+                skip(SkipReason::TooLarge { size }, &mut skipped, &mut dropped);
+                continue;
+            }
+            Err(_) => {
+                skip(SkipReason::ReadError, &mut skipped, &mut dropped);
+                continue;
+            }
+        };
+        let read_len = bytes.len() as u64;
+        total += read_len;
+        let sha256 = Hash::of(&bytes);
+
+        let (text, invalid_utf8) = if is_source(name, &opts.source_extensions) || keeps_text(rel, opts) {
+            match String::from_utf8(bytes) {
+                Ok(s) => (Some(s), false),
+                Err(e) => (Some(String::from_utf8_lossy(e.as_bytes()).into_owned()), true),
+            }
+        } else {
+            (None, false)
+        };
+        if follow {
+            if let Some(t) = &text {
+                queue.follow(i, t, order);
+            }
+        }
+
+        files.push((rel.clone(), SnapshotFile { path: rel_path.clone(), sha256, size: read_len, text, invalid_utf8 }));
     }
 
     files.sort_by(|a, b| a.0.cmp(&b.0));
     skipped.sort_by(|a, b| a.0.cmp(&b.0));
 
+    unread.sort();
     let sha256 = snapshot_hash(&files, &skipped, dropped);
 
     Ok(Snapshot {
         files: files.into_iter().map(|(_, f)| f).collect(),
         skipped: skipped.into_iter().map(|(_, s)| s).collect(),
         skipped_dropped: dropped,
+        unread,
         total_bytes: total,
         sha256,
     })
@@ -383,10 +475,17 @@ pub struct MemFile {
 /// Builds a snapshot from files in memory, with the same limits, the same skip reasons and the same
 /// hash as `snapshot` gives for the same files on disk. Nothing is read from or written to the disk.
 pub fn snapshot_from_memory(input: Vec<MemFile>, opts: &Options) -> Snapshot {
+    snapshot_from_memory_ordered(input, opts, &ReadOrder::PLAIN)
+}
+
+/// `snapshot_from_memory`, taking what the caller asks for first.
+pub fn snapshot_from_memory_ordered(input: Vec<MemFile>, opts: &Options, order: &ReadOrder<'_>) -> Snapshot {
     let mut files: Vec<(String, SnapshotFile)> = Vec::new();
     let mut skipped: Vec<(String, Skipped)> = Vec::new();
     let mut dropped = 0u64;
     let mut total = 0u64;
+    let mut unread: Vec<String> = Vec::new();
+    let mut listed: Vec<(String, RelPath, Option<Vec<u8>>)> = Vec::new();
 
     let mut input = input;
     // Sorted by path, so the cap behaviour does not depend on the order the caller gave.
@@ -395,40 +494,43 @@ pub fn snapshot_from_memory(input: Vec<MemFile>, opts: &Options) -> Snapshot {
     for MemFile { path: rel, bytes } in input {
         let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
         let segments: Vec<&str> = rel.split('/').collect();
-        if segments.iter().any(|s| s.is_empty() || *s == "." || *s == "..") || rel.contains('\\') || rel.contains('\0') {
-            record(&mut skipped, &mut dropped, &rel, SkipReason::BadPath);
+        let reason = if segments.iter().any(|s| s.is_empty() || *s == "." || *s == "..") || rel.contains('\\') || rel.contains('\0') {
+            SkipReason::BadPath
+        } else if segments.iter().any(|s| is_reserved_name(s)) {
+            SkipReason::ReservedName
+        } else if ignored_in_memory(&segments[..segments.len() - 1], &name, opts) {
+            SkipReason::IgnoredDir
+        } else if segments.len() - 1 > opts.max_depth {
+            SkipReason::TooDeep
+        } else if let Some(rel_path) = RelPath::new(&rel) {
+            listed.push((rel, rel_path, Some(bytes)));
             continue;
-        }
-        if segments.iter().any(|s| is_reserved_name(s)) {
-            record(&mut skipped, &mut dropped, &rel, SkipReason::ReservedName);
-            continue;
-        }
-        if ignored_in_memory(&segments[..segments.len() - 1], &name, opts) {
-            record(&mut skipped, &mut dropped, &rel, SkipReason::IgnoredDir);
-            continue;
-        }
-        if segments.len() - 1 > opts.max_depth {
-            record(&mut skipped, &mut dropped, &rel, SkipReason::TooDeep);
-            continue;
-        }
-        let rel_path = match RelPath::new(&rel) {
-            Some(p) => p,
-            None => {
-                record(&mut skipped, &mut dropped, &rel, SkipReason::BadPath);
-                continue;
-            }
+        } else {
+            SkipReason::BadPath
         };
-        if files.len() >= opts.max_files {
-            record(&mut skipped, &mut dropped, &rel, SkipReason::FileCapReached);
-            continue;
-        }
+        unread.push(rel.clone());
+        record(&mut skipped, &mut dropped, &rel, reason);
+    }
+
+    let mut queue = Queue::new(listed.iter().map(|l| l.0.clone()).collect(), opts, order);
+    while let Some((i, follow)) = queue.next() {
+        let rel = listed[i].0.clone();
+        let rel_path = listed[i].1.clone();
+        let Some(bytes) = listed[i].2.take() else { continue };
+        let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
         let size = bytes.len() as u64;
-        if size > opts.max_file_bytes {
-            record(&mut skipped, &mut dropped, &rel, SkipReason::TooLarge { size });
-            continue;
-        }
-        if total.saturating_add(size) > opts.max_total_bytes {
-            record(&mut skipped, &mut dropped, &rel, SkipReason::TotalCapReached);
+        let reason = if files.len() >= opts.max_files {
+            Some(SkipReason::FileCapReached)
+        } else if size > opts.max_file_bytes {
+            Some(SkipReason::TooLarge { size })
+        } else if total.saturating_add(size) > opts.max_total_bytes {
+            Some(SkipReason::TotalCapReached)
+        } else {
+            None
+        };
+        if let Some(reason) = reason {
+            unread.push(rel.clone());
+            record(&mut skipped, &mut dropped, &rel, reason);
             continue;
         }
         total += size;
@@ -441,16 +543,23 @@ pub fn snapshot_from_memory(input: Vec<MemFile>, opts: &Options) -> Snapshot {
         } else {
             (None, false)
         };
+        if follow {
+            if let Some(t) = &text {
+                queue.follow(i, t, order);
+            }
+        }
         files.push((rel, SnapshotFile { path: rel_path, sha256, size, text, invalid_utf8 }));
     }
 
     files.sort_by(|a, b| a.0.cmp(&b.0));
     skipped.sort_by(|a, b| a.0.cmp(&b.0));
+    unread.sort();
     let sha256 = snapshot_hash(&files, &skipped, dropped);
     Snapshot {
         files: files.into_iter().map(|(_, f)| f).collect(),
         skipped: skipped.into_iter().map(|(_, s)| s).collect(),
         skipped_dropped: dropped,
+        unread,
         total_bytes: total,
         sha256,
     }

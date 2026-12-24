@@ -53,6 +53,11 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
 
 ## Analysis facts worth knowing
 
+- **Reading order** (`ReadOrder` in intake, `named_by` in `run.rs`): the size and count limits make order matter. Read first:
+  `package.json`, files that run by themselves, and everything install hooks load (followed). Then declared entry points, then
+  source, then built output (`out`, `dist`, `coverage`, `.next`, `.nuxt`; **not** `build`, which is often source), then the rest.
+  Skipped paths are all kept (`Snapshot::unread`), so a file the limits left out is `not_analysed`, never a missing file.
+  Before this, `Forge.Lite`'s `out/` used up the budget and neither install script was read.
 - **Findings** (decided by Francois, 24 Dec 2026: designed for the Restricted Mode dialog first, both grades kept). Types in the
   schema (`findings.rs`: closed `RuleId`, grades and titles fixed per rule); rules in `forge-analysis-research`. A finding always
   cites facts. Titles say what code *can* do; an empty list is never "safe". Test files are marked (`in_test`), never graded lower.

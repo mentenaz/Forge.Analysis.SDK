@@ -30,7 +30,7 @@ mod xml;
 mod json;
 mod package;
 
-pub use link::{link_project, link_seeded, EntryWant, FileIndex};
+pub use link::{link_project, link_seeded, resolve_listed, EntryWant, FileIndex};
 pub use config::{analyze_config, is_config_manifest, ConfigAnalysis};
 pub use package::{analyze_package, classify_dependency, interpret_command, Action, PackageAnalysis};
 

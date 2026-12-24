@@ -579,16 +579,19 @@ impl<'s> Matcher<'s> {
 
         // The argument that carries the path, command, URL or code, if the catalog names one.
         let code_load = entry.category == Effect::CodeLoad;
+        // `Function("a", "b", body)` compiles every argument and the body is the last one.
+        let function_ctor = entry.id == "node.global.function";
         let role = entry
             .args
             .path
             .or(entry.args.command)
             .or(entry.args.url)
-            .or(if code_load { Some(0) } else { None });
+            .map(usize::from)
+            .or(if function_ctor { args.len().checked_sub(1) } else { code_load.then_some(0) });
         let mut detail: Option<String> = None;
         let mut problem: Option<(OxcSpan, UnresolvedReason)> = None;
         if let Some(i) = role {
-            match args.get(usize::from(i)) {
+            match args.get(i) {
                 None => {}
                 Some(Argument::StringLiteral(lit)) => match self.ctx.literal(lit) {
                     Some(v) => detail = Some(v),
@@ -603,6 +606,14 @@ impl<'s> Matcher<'s> {
                     problem = Some((other.span(), reason));
                 }
             }
+        }
+
+        // A parameter name that is not written out is compiled as code too.
+        if function_ctor && problem.is_none() {
+            problem = args
+                .iter()
+                .find(|a| !matches!(a, Argument::StringLiteral(_)))
+                .map(|a| (a.span(), UnresolvedReason::Eval));
         }
 
         let mut effect = StaticFact::new(
@@ -1342,6 +1353,21 @@ function D(setB) { setB(1); } function E() { const [a, setC] = other(); setC(1);
         let f = run("a.js", "eval(code);");
         assert_eq!(effect(&f), Some((Effect::CodeLoad, None)));
         assert_eq!(reasons(&f), vec![UnresolvedReason::Eval]);
+    }
+
+    #[test]
+    fn every_argument_of_the_function_constructor_is_code() {
+        for src in [
+            "new Function('a', body);",
+            "Function('a', 'b', make());",
+            "new Function(name, 'return 1');",
+            "new Function(...parts);",
+        ] {
+            assert_eq!(reasons(&run("a.js", src)), vec![UnresolvedReason::Eval], "{src}");
+        }
+        for src in ["new Function('a', 'b', 'return a');", "new Function();"] {
+            assert!(reasons(&run("a.js", src)).is_empty(), "{src}");
+        }
     }
 
     #[test]
