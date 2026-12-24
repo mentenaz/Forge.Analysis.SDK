@@ -21,6 +21,7 @@ pub enum RuleId {
     CodeChosenAtRunTime,
     RunsCommandInUse,
     DeletesFilesInUse,
+    DecodedTextRuns,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -61,6 +62,7 @@ impl RuleId {
             RuleId::CodeChosenAtRunTime => "Code or a module can be chosen at run time",
             RuleId::RunsCommandInUse => "Code can start a program when it is used",
             RuleId::DeletesFilesInUse => "Code can delete files when it is used",
+            RuleId::DecodedTextRuns => "Stored encoded text can be decoded and run",
         }
     }
 
@@ -69,7 +71,9 @@ impl RuleId {
             RuleId::NetworkDataReachesCode | RuleId::NetworkDataReachesCommand | RuleId::CallsServerChosenCode => {
                 Category::Weakness
             }
-            RuleId::InstallTimeEffect | RuleId::RunsCommandInUse | RuleId::DeletesFilesInUse => Category::Behavior,
+            RuleId::InstallTimeEffect | RuleId::RunsCommandInUse
+            | RuleId::DeletesFilesInUse
+            | RuleId::DecodedTextRuns => Category::Behavior,
             RuleId::InstallScriptRuns | RuleId::AutomaticCommand | RuleId::DependencyOutsideRegistry => {
                 Category::SupplyChain
             }
@@ -82,7 +86,7 @@ impl RuleId {
             RuleId::NetworkDataReachesCode
             | RuleId::NetworkDataReachesCommand
             | RuleId::CallsServerChosenCode => Severity::High,
-            RuleId::InstallTimeEffect | RuleId::AutomaticCommand => Severity::Medium,
+            RuleId::InstallTimeEffect | RuleId::AutomaticCommand | RuleId::DecodedTextRuns => Severity::Medium,
             RuleId::InstallScriptRuns
             | RuleId::DependencyOutsideRegistry
             | RuleId::CodeChosenAtRunTime
@@ -98,7 +102,8 @@ impl RuleId {
             | RuleId::NetworkDataReachesCommand
             | RuleId::InstallTimeEffect
             | RuleId::RunsCommandInUse
-            | RuleId::DeletesFilesInUse => Confidence::Medium,
+            | RuleId::DeletesFilesInUse
+            | RuleId::DecodedTextRuns => Confidence::Medium,
             RuleId::InstallScriptRuns
             | RuleId::AutomaticCommand
             | RuleId::DependencyOutsideRegistry

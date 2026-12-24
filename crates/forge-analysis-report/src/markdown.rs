@@ -656,6 +656,7 @@ fn flows(w: &mut W, r: &Report) {
                 let how = match f.sink {
                     FlowSink::Code => "",
                     FlowSink::Callee => " (calls it)",
+                    FlowSink::Decoded => " (decoded text)",
                 };
                 w.item(&format!("{}{} ← {}: {}", at_line(&f.at, &f.place), how, loc(&f.origin), oq(&f.detail)));
             }

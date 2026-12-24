@@ -86,6 +86,10 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   platform's own methods per kind). A method on a typed handle is ordinary only if it is in that kind's table, so `fetch(u).end()` is a
   callee flow and `socket.setNoDelay()` is not. A test fails if a network source in the catalog has no kind (`dns.lookup` is the one
   listed exception: plain data).
+- **Decoded text that is run** (`imports/decode.rs`): the flow check runs a second time with `atob`, `Buffer.from(x,
+  "base64"|"hex")` and `String.fromCharCode` as sources. Such a flow has sink `decoded`, its own finding (medium, so
+  `review`) and its own brief reason. Not recognised: an encoding chosen at run time, a hand-written decoder,
+  decompression, and a `function` declaration used as the decoder. No hit on `Forge.Lite`.
 - **Known gap:** `function` declarations are not tracked as values; `import()` of a network URL is not a source of `Code`; a wrapper
   class built from a response (`new Wrapper(await fetch(u)).run()`) is data, so only a code-argument flow would catch it.
   Measured on `Forge.Lite`: flows 61 -> 2 (the brief said `data_reaches_code: 2`; the report could not be written because the disk was

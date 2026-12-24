@@ -173,6 +173,24 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
         matcher.ctx.facts.push(fact);
     }
 
+    // The same check again, with decoding calls as the sources: is stored text decoded and run?
+    let decoders = super::decode::calls(&matcher.ctx, &ret.program);
+    if !decoders.is_empty() {
+        let mut sites: BTreeMap<(u32, u32), Site> =
+            matcher.sites.iter().map(|(k, s)| (*k, Site { source: false, ..*s })).collect();
+        for at in decoders {
+            sites.entry(at).or_default().source = true;
+        }
+        // A call on a decoded value is not a hit: only what reaches a code or command argument.
+        for hit in flow::find_flows(&ret.program, sem.semantic.scoping(), &sites).iter().filter(|h| !h.callee) {
+            let detail = Quoted::new(matcher.ctx.text(hit.origin));
+            let mut fact = StaticFact::new(FactKind::Flow, matcher.ctx.span(hit.sink), Some(detail));
+            fact.origin = Some(matcher.ctx.span(hit.origin));
+            fact.flow_sink = Some(FlowSink::Decoded);
+            matcher.ctx.facts.push(fact);
+        }
+    }
+
     // Which function each fact is inside, and what each function does and reaches.
     let graph = callgraph::build(&ret.program, sem.semantic.scoping());
     let mut facts = std::mem::take(&mut matcher.ctx.facts);
@@ -2071,6 +2089,41 @@ function D(setB) { setB(1); } function E() { const [a, setC] = other(); setC(1);
         assert_eq!(effect(&f), Some((Effect::NetOut, Some("https://example.com".into()))));
         let f = run("a.js", r#"const tls = require("tls"); tls.connect(443, "example.com");"#);
         assert_eq!(effect(&f).map(|e| e.0), Some(Effect::NetOut));
+    }
+
+    // ---- decoded text that is run ----
+
+    fn decoded(src: &str) -> usize {
+        let f = run("a.js", src);
+        f.facts.iter().filter(|x| x.flow_sink == Some(FlowSink::Decoded)).count()
+    }
+
+    #[test]
+    fn decoded_text_that_is_run_is_a_flow() {
+        for src in [
+            "eval(atob(p));",
+            "eval(window.atob(p));",
+            "new Function(Buffer.from(p, 'base64').toString())();",
+            "const s = Buffer.from(p, 'hex').toString('utf8'); eval(s);",
+            "const { Buffer } = require('buffer'); eval(Buffer.from(p, 'base64') + '');",
+            "const cp = require('child_process'); cp.execSync(String.fromCharCode(108, 115));",
+            "const vm = require('vm'); const d = s => atob(s); vm.runInThisContext(d(p));",
+        ] {
+            assert_eq!(decoded(src), 1, "{src}");
+        }
+    }
+
+    #[test]
+    fn decoding_without_running_or_running_without_decoding_is_no_decoded_flow() {
+        for src in [
+            "const s = atob(p); show(s);",
+            "eval(Buffer.from(p).toString('base64'));",
+            "eval(Buffer.from(p, 'utf8').toString());",
+            "function atob(x) { return x; } eval(atob(p));",
+            "eval(code); atob(p);",
+        ] {
+            assert_eq!(decoded(src), 0, "{src}");
+        }
     }
 
     // ---- environment reads ----

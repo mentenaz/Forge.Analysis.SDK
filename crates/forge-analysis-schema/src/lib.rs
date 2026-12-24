@@ -316,6 +316,8 @@ pub enum FlowSink {
     /// It is the thing being called: a method or function that came from, or is looked up on,
     /// network data (`const r = await fetch(u); r.scan()`). What runs is decided by the server.
     Callee,
+    /// Stored, encoded text is decoded and reaches a code or command argument. Not network data.
+    Decoded,
 }
 
 impl FactKind {
@@ -799,6 +801,7 @@ impl StaticFact {
             // Code flows keep the ID they always had; a call-on-network-data flow at the
             // same place is a different fact.
             (None, None) if self.flow_sink == Some(FlowSink::Callee) => Some("flow:callee".to_string()),
+            (None, None) if self.flow_sink == Some(FlowSink::Decoded) => Some("flow:decoded".to_string()),
             (None, None) => None,
         };
         if let Some(n) = self.seq {

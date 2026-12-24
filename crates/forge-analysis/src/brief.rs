@@ -7,11 +7,11 @@
 
 use forge_analysis_report::{NotAnalysedKind, Report};
 pub use forge_analysis_schema::Scope;
-use forge_analysis_schema::{Confidence, Effect, Lane, RuleId, ScriptTrigger, Severity, UnresolvedReason};
+use forge_analysis_schema::{Confidence, Effect, FlowSink, Lane, RuleId, ScriptTrigger, Severity, UnresolvedReason};
 use serde::Serialize;
 
 /// A brief never lists more reasons than this.
-pub const MAX_REASONS: usize = 11;
+pub const MAX_REASONS: usize = 12;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -29,6 +29,8 @@ pub enum Verdict {
 pub enum ReasonKind {
     /// Data from the network can reach code execution or a call on it.
     DataReachesCode,
+    /// Stored encoded text is decoded and reaches code execution or a command.
+    DecodedCodeRun,
     /// A package script that runs by itself when the package is installed.
     InstallScript,
     /// Code on the install path that spawns processes, uses the network, changes files or loads code.
@@ -102,7 +104,8 @@ fn count(n: usize) -> u32 {
 
 /// Builds the brief from a report. Pure: the same report always gives the same brief.
 pub fn brief(report: &Report) -> Brief {
-    let flows = report.flows.len();
+    let decoded = report.flows.iter().filter(|f| f.sink == FlowSink::Decoded).count();
+    let flows = report.flows.len() - decoded;
     let install_scripts = report
         .scripts
         .iter()
@@ -209,6 +212,7 @@ pub fn brief(report: &Report) -> Brief {
     let mut reasons: Vec<Reason> = Vec::new();
     for (kind, n) in [
         (ReasonKind::DataReachesCode, flows),
+        (ReasonKind::DecodedCodeRun, decoded),
         (ReasonKind::InstallScript, install_scripts),
         (ReasonKind::InstallTimeEffect, install_effects),
         (ReasonKind::AutomaticCommand, automatic_commands),
@@ -361,6 +365,15 @@ require(m);
             vec![(RuleId::RunsCommandInUse, Severity::Low), (RuleId::DeletesFilesInUse, Severity::Low)]
         );
         assert_eq!(b.verdict, Verdict::NothingFound);
+    }
+
+    #[test]
+    fn decoded_text_that_is_run_is_a_review_reason_of_its_own() {
+        let b = run(vec![file("index.js", "eval(atob('aGk='));\n")], &RunOptions::default());
+        assert_eq!(b.verdict, Verdict::Review);
+        let kinds: Vec<_> = b.reasons.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, vec![ReasonKind::DecodedCodeRun]);
+        assert!(b.findings.iter().any(|f| f.rule == RuleId::DecodedTextRuns && f.severity == Severity::Medium));
     }
 
     #[test]
@@ -635,6 +648,7 @@ require(m);
     fn written_kind(k: &ReasonKind) -> &'static str {
         match k {
             ReasonKind::DataReachesCode => "data_reaches_code",
+            ReasonKind::DecodedCodeRun => "decoded_code_run",
             ReasonKind::InstallScript => "install_script",
             ReasonKind::InstallTimeEffect => "install_time_effect",
             ReasonKind::AutomaticCommand => "automatic_command",
@@ -654,6 +668,7 @@ require(m);
         let verdicts = [Verdict::NothingFound, Verdict::Review, Verdict::Incomplete];
         let kinds = [
             ReasonKind::DataReachesCode,
+            ReasonKind::DecodedCodeRun,
             ReasonKind::InstallScript,
             ReasonKind::InstallTimeEffect,
             ReasonKind::AutomaticCommand,
@@ -691,6 +706,9 @@ require(m);
             RuleId::AutomaticCommand,
             RuleId::DependencyOutsideRegistry,
             RuleId::CodeChosenAtRunTime,
+            RuleId::RunsCommandInUse,
+            RuleId::DeletesFilesInUse,
+            RuleId::DecodedTextRuns,
         ] {
             let name = serde_json::to_value(rule).unwrap().as_str().unwrap().to_string();
             // The row also has to give the grades the code gives.

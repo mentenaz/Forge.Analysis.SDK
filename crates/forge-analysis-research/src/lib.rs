@@ -60,9 +60,10 @@ pub fn findings(report: &Report) -> Vec<Finding> {
                 RuleId::NetworkDataReachesCommand
             }
             FlowSink::Code => RuleId::NetworkDataReachesCode,
+            FlowSink::Decoded => RuleId::DecodedTextRuns,
         };
         let mut support = vec![f.id.clone()];
-        if f.sink == FlowSink::Code {
+        if f.sink != FlowSink::Callee {
             for &n in chosen_by_file.get(f.at.file.as_quoted().text()).into_iter().flatten() {
                 let at = &chosen[n].at;
                 if at.start_byte >= f.at.start_byte && at.end_byte <= f.at.end_byte {
