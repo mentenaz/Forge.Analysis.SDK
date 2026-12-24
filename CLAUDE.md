@@ -90,6 +90,13 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   "base64"|"hex")` and `String.fromCharCode` as sources. Such a flow has sink `decoded`, its own finding (medium, so
   `review`) and its own brief reason. Not recognised: an encoding chosen at run time, a hand-written decoder,
   decompression, and a `function` declaration used as the decoder. No hit on `Forge.Lite`.
+- **Environment and credential files sent out** (`imports/leak.rs`, sink `sent`, rule `secrets_sent`, medium): the whole
+  environment or a credential file reaching a network send, followed only through copies and re-packaging, never through
+  another call (`fetch(urlFrom(env))` is configuration). One named variable does not count (decided with Francois, 24 Dec
+  2026): case `use_env_send` stays grade C. No hit on `Forge.Lite`.
+- **Known slowness (not fixed):** the network flow check is cubic on a long chain of method calls on a network object
+  (`n.connect(1).then(f).then(f)...`): 500 links 1 s, 1000 links 8 s, 2000 over 60 s. The time budget is checked between
+  files only, so one small hostile file can hang a scan.
 - **Known gap:** `function` declarations are not tracked as values; `import()` of a network URL is not a source of `Code`; a wrapper
   class built from a response (`new Wrapper(await fetch(u)).run()`) is data, so only a code-argument flow would catch it.
   Measured on `Forge.Lite`: flows 61 -> 2 (the brief said `data_reaches_code: 2`; the report could not be written because the disk was

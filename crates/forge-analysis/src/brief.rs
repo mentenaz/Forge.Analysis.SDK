@@ -11,7 +11,7 @@ use forge_analysis_schema::{Confidence, Effect, FlowSink, Lane, RuleId, ScriptTr
 use serde::Serialize;
 
 /// A brief never lists more reasons than this.
-pub const MAX_REASONS: usize = 12;
+pub const MAX_REASONS: usize = 13;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -31,6 +31,8 @@ pub enum ReasonKind {
     DataReachesCode,
     /// Stored encoded text is decoded and reaches code execution or a command.
     DecodedCodeRun,
+    /// The whole environment or a credential file can be sent over the network.
+    SecretsSent,
     /// A package script that runs by itself when the package is installed.
     InstallScript,
     /// Code on the install path that spawns processes, uses the network, changes files or loads code.
@@ -105,7 +107,8 @@ fn count(n: usize) -> u32 {
 /// Builds the brief from a report. Pure: the same report always gives the same brief.
 pub fn brief(report: &Report) -> Brief {
     let decoded = report.flows.iter().filter(|f| f.sink == FlowSink::Decoded).count();
-    let flows = report.flows.len() - decoded;
+    let sent = report.flows.iter().filter(|f| f.sink == FlowSink::Sent).count();
+    let flows = report.flows.len() - decoded - sent;
     let install_scripts = report
         .scripts
         .iter()
@@ -213,6 +216,7 @@ pub fn brief(report: &Report) -> Brief {
     for (kind, n) in [
         (ReasonKind::DataReachesCode, flows),
         (ReasonKind::DecodedCodeRun, decoded),
+        (ReasonKind::SecretsSent, sent),
         (ReasonKind::InstallScript, install_scripts),
         (ReasonKind::InstallTimeEffect, install_effects),
         (ReasonKind::AutomaticCommand, automatic_commands),
@@ -649,6 +653,7 @@ require(m);
         match k {
             ReasonKind::DataReachesCode => "data_reaches_code",
             ReasonKind::DecodedCodeRun => "decoded_code_run",
+            ReasonKind::SecretsSent => "secrets_sent",
             ReasonKind::InstallScript => "install_script",
             ReasonKind::InstallTimeEffect => "install_time_effect",
             ReasonKind::AutomaticCommand => "automatic_command",
@@ -669,6 +674,7 @@ require(m);
         let kinds = [
             ReasonKind::DataReachesCode,
             ReasonKind::DecodedCodeRun,
+            ReasonKind::SecretsSent,
             ReasonKind::InstallScript,
             ReasonKind::InstallTimeEffect,
             ReasonKind::AutomaticCommand,
@@ -709,6 +715,7 @@ require(m);
             RuleId::RunsCommandInUse,
             RuleId::DeletesFilesInUse,
             RuleId::DecodedTextRuns,
+            RuleId::SecretsSent,
         ] {
             let name = serde_json::to_value(rule).unwrap().as_str().unwrap().to_string();
             // The row also has to give the grades the code gives.

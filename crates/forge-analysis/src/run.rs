@@ -34,7 +34,8 @@ use std::time::{Duration, Instant};
 /// replaced by `functions` and `files` counts. 9: the report gains `findings` (a new section, so the
 /// later sections are renumbered) and the brief gains `findings`. 10: new finding rules
 /// (`runs_command_in_use`, `deletes_files_in_use`), and `review` also follows from any medium or high
-/// finding. Also in 10: rule `decoded_text_runs`, flow sink `decoded`, reason `decoded_code_run`.
+/// finding. Also in 10: rule `decoded_text_runs`, flow sink `decoded`, reason `decoded_code_run`;
+/// rule `secrets_sent`, flow sink `sent`, reason `secrets_sent`.
 pub const REPORT_SCHEMA: u32 = 10;
 
 /// Lets another thread stop a run. The run looks at it between files, so one very large file is

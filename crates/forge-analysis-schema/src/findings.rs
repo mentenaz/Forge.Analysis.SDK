@@ -22,6 +22,7 @@ pub enum RuleId {
     RunsCommandInUse,
     DeletesFilesInUse,
     DecodedTextRuns,
+    SecretsSent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -63,6 +64,7 @@ impl RuleId {
             RuleId::RunsCommandInUse => "Code can start a program when it is used",
             RuleId::DeletesFilesInUse => "Code can delete files when it is used",
             RuleId::DecodedTextRuns => "Stored encoded text can be decoded and run",
+            RuleId::SecretsSent => "The whole environment or a credential file can be sent over the network",
         }
     }
 
@@ -73,7 +75,8 @@ impl RuleId {
             }
             RuleId::InstallTimeEffect | RuleId::RunsCommandInUse
             | RuleId::DeletesFilesInUse
-            | RuleId::DecodedTextRuns => Category::Behavior,
+            | RuleId::DecodedTextRuns
+            | RuleId::SecretsSent => Category::Behavior,
             RuleId::InstallScriptRuns | RuleId::AutomaticCommand | RuleId::DependencyOutsideRegistry => {
                 Category::SupplyChain
             }
@@ -86,7 +89,10 @@ impl RuleId {
             RuleId::NetworkDataReachesCode
             | RuleId::NetworkDataReachesCommand
             | RuleId::CallsServerChosenCode => Severity::High,
-            RuleId::InstallTimeEffect | RuleId::AutomaticCommand | RuleId::DecodedTextRuns => Severity::Medium,
+            RuleId::InstallTimeEffect
+            | RuleId::AutomaticCommand
+            | RuleId::DecodedTextRuns
+            | RuleId::SecretsSent => Severity::Medium,
             RuleId::InstallScriptRuns
             | RuleId::DependencyOutsideRegistry
             | RuleId::CodeChosenAtRunTime
@@ -103,7 +109,8 @@ impl RuleId {
             | RuleId::InstallTimeEffect
             | RuleId::RunsCommandInUse
             | RuleId::DeletesFilesInUse
-            | RuleId::DecodedTextRuns => Confidence::Medium,
+            | RuleId::DecodedTextRuns
+            | RuleId::SecretsSent => Confidence::Medium,
             RuleId::InstallScriptRuns
             | RuleId::AutomaticCommand
             | RuleId::DependencyOutsideRegistry

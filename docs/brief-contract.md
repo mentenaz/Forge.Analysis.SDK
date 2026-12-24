@@ -50,7 +50,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 | `verdict` | `nothing_found`, `review` or `incomplete`. See below. |
 | `scope` | `full` (every file we can read as code) or `quick` (only the files that run by themselves). |
 | `complete` | True only when nothing that should have been read was left unread. Never true for a quick scan. |
-| `reasons` | At most 12, most serious first. Each is a `kind` and a `count`. A kind appears only when its count is above zero. |
+| `reasons` | At most 13, most serious first. Each is a `kind` and a `count`. A kind appears only when its count is above zero. |
 | `not_examined` | Files that were not read as code (documents, images, binaries, archives, build files not read yet, and in a quick scan every code file left out). It includes skipped items past the record limit, which the report counts but does not name. Always present, even when zero. |
 | `files_analysed` | Code files that were read. |
 | `untraced` | Places where static analysis cannot say what happens (a computed `require`, a call whose target is unknown). Always present, even when zero. **It does not change the verdict**: almost every real project has some, and every one is listed in the report. Read it as a size: 3 and 300,000 are different projects. |
@@ -79,6 +79,7 @@ text from the analysed code; the report has each finding with its place and the 
 | `runs_command_in_use` | Code can start a program when it is used, not only at install. | `low` | `medium` |
 | `deletes_files_in_use` | Code can delete files when it is used, not only at install. | `low` | `medium` |
 | `decoded_text_runs` | Stored encoded text (base64, hex, character codes) can be decoded and run. | `medium` | `medium` |
+| `secrets_sent` | The whole environment or a credential file can be sent over the network. | `medium` | `medium` |
 
 **An empty list means only that these rules matched nothing.** A program that shows findings must never present an empty
 list as safe. A quick scan reads less, so its list can be shorter than a full scan's; its verdict already says it is
@@ -103,6 +104,7 @@ A program that does not know a verdict value must treat it as `review`.
 |---|---|---|
 | `data_reaches_code` | Data from the network that can reach code execution, or a call on it. | yes |
 | `decoded_code_run` | Stored encoded text that is decoded and reaches code execution or a command. | yes |
+| `secrets_sent` | The whole environment or a credential file that can reach a network send. | yes |
 | `install_script` | A package script that runs by itself at install. | yes |
 | `install_time_effect` | Code on the install path that spawns processes, uses the network, changes files or loads code. | yes |
 | `automatic_command` | A command a tool runs without anyone asking: an editor task set to run on folder open, an AI-agent hook or server, a dev container command, a git setting that runs a program, a compiler wrapper, a build target or SDK, a package-manager script event. | yes |

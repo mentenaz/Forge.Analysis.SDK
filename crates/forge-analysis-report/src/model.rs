@@ -99,7 +99,7 @@ impl SectionId {
                 "What the code does to the outside world: files, network, processes, environment and loading of code, each with its location."
             }
             SectionId::Flows => {
-                "Data from the network or a file that can reach code execution or a command, from where it enters to where it is used."
+                "Where a value travels: network data or decoded stored text to code execution or a command, and the environment or a credential file to a network send."
             }
             SectionId::Scripts => {
                 "Every command a project file asks a tool or package manager to run (package.json scripts, editor tasks, agent hooks, git settings and more): when it runs, and the commands inside it that we could not follow."

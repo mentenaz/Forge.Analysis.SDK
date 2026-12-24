@@ -20,6 +20,8 @@ const GLOBAL_OBJECTS: [&str; 4] = ["globalThis", "window", "self", "global"];
 pub(super) struct EnvRead {
     pub at: Span,
     pub name: Option<String>,
+    /// The expression whose value is what was read (`at`, except for a destructuring).
+    pub source: Span,
 }
 
 /// Every read of the environment in the file, in the order met.
@@ -131,7 +133,7 @@ impl<'c, 's> Env<'c, 's> {
     }
 
     fn record(&mut self, at: Span, name: Option<String>) {
-        self.out.push(EnvRead { at, name });
+        self.out.push(EnvRead { at, name, source: at });
     }
 
     /// `env.NAME` or `env[key]`, where `object` is the environment. True if it was one.
@@ -186,7 +188,9 @@ impl<'a> Visit<'a> for Env<'_, '_> {
                     for prop in &p.properties {
                         if matches!(&prop.key, PropertyKey::StaticIdentifier(k) if self.text(k.span) == "env")
                         {
-                            self.record(prop.span, None);
+                            // What the pattern takes from `process` is `env`: a name bound here is it.
+                            let at = prop.span;
+                            self.out.push(EnvRead { at, name: None, source: prop.span });
                         }
                     }
                 }

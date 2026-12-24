@@ -23,7 +23,10 @@ Gap 2 (a module reached indirectly was forgotten) is fixed for one file; its cas
 `crates/forge-analysis/tests/modules.rs`. Gap 1 (running a command, deleting or sending when a package is used raises
 nothing) and gap 3 (the verdict ignores findings) are open.
 
-Case 5 shows a gap in the scale: an A can still come with `nothing_found`, because the verdict does not depend on findings.
+Since then (24 Dec 2026): use-time command and delete findings exist (low, verdict unchanged), a medium or high finding
+gives `review`, and two rules cover decode-and-run and sending out the environment or a credential file. Cases 6 and 7
+here (`use_env_all_send`, `use_key_file_send`) are A with `review`, `base64_function` is now A with `review`, and
+`use_env_send` (one named variable) stays C by decision.
 
 ## Safety rules
 

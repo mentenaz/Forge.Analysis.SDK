@@ -53,7 +53,7 @@
       "section": "flows",
       "number": 6,
       "title": "Data flows",
-      "explanation": "Data from the network or a file that can reach code execution or a command, from where it enters to where it is used.",
+      "explanation": "Where a value travels: network data or decoded stored text to code execution or a command, and the environment or a credential file to a network send.",
       "count": 0,
       "anchor": "data-flows"
     },

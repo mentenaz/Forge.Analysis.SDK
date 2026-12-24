@@ -1,0 +1,7 @@
+pattern = "the whole environment is sent out when the package is used"
+file = "index.js"
+line = 4
+# Runs at install or when a folder is opened: the brief must show it.
+automatic = false
+# What the engine does today. The test fails if it gets worse.
+grade = "A"

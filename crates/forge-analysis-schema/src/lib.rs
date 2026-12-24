@@ -318,6 +318,8 @@ pub enum FlowSink {
     Callee,
     /// Stored, encoded text is decoded and reaches a code or command argument. Not network data.
     Decoded,
+    /// The whole environment or a credential file reaches a network send. The other direction.
+    Sent,
 }
 
 impl FactKind {
@@ -802,6 +804,7 @@ impl StaticFact {
             // same place is a different fact.
             (None, None) if self.flow_sink == Some(FlowSink::Callee) => Some("flow:callee".to_string()),
             (None, None) if self.flow_sink == Some(FlowSink::Decoded) => Some("flow:decoded".to_string()),
+            (None, None) if self.flow_sink == Some(FlowSink::Sent) => Some("flow:sent".to_string()),
             (None, None) => None,
         };
         if let Some(n) = self.seq {

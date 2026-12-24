@@ -657,6 +657,7 @@ fn flows(w: &mut W, r: &Report) {
                     FlowSink::Code => "",
                     FlowSink::Callee => " (calls it)",
                     FlowSink::Decoded => " (decoded text)",
+                    FlowSink::Sent => " (sends it)",
                 };
                 w.item(&format!("{}{} ← {}: {}", at_line(&f.at, &f.place), how, loc(&f.origin), oq(&f.detail)));
             }
