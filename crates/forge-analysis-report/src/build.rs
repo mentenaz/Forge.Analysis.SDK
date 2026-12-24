@@ -626,8 +626,9 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
         unreached_functions,
     };
 
-    let counts: [Option<u32>; 11] = [
+    let counts: [Option<u32>; 12] = [
         None,
+        Some(0),
         Some(count(entry_points.runtime.len() + entry_points.install.len() + entry_points.issues.len())),
         Some(count(functions_with_lane + timers.len())),
         Some(count(effects_total)),
@@ -655,6 +656,7 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
         notice: NOTICE,
         index,
         overview,
+        findings: Vec::new(),
         entry_points,
         timeline,
         effects: effect_groups,
@@ -670,6 +672,15 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
 }
 
 impl Report {
+    /// Puts the findings in, and their count in the index.
+    pub fn set_findings(&mut self, findings: Vec<forge_analysis_schema::Finding>) {
+        let n = u32::try_from(findings.len()).unwrap_or(u32::MAX);
+        if let Some(e) = self.index.iter_mut().find(|e| e.section == SectionId::Findings) {
+            e.count = Some(n);
+        }
+        self.findings = findings;
+    }
+
     /// Every fact id mentioned anywhere in the report.
     pub fn fact_ids(&self) -> std::collections::BTreeSet<String> {
         let mut s = std::collections::BTreeSet::new();

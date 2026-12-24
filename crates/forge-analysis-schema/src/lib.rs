@@ -1,6 +1,9 @@
 //! Shared types for the Forge analysis engine.
 //! Rule: any text that came from the analysed code lives in `Quoted`.
 
+mod findings;
+pub use findings::{Category, Finding, FindingId, NextStep, Reference, RuleId};
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -14,12 +17,13 @@ pub enum Trust {
     GuestReported,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// How sure Forge is that the thing a finding describes is there. Ordered from least to most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confidence {
-    Confirmed,
-    Probable,
-    NeedsResearch,
+    Low,
+    Medium,
+    High,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -973,8 +977,8 @@ mod tests {
             "\"guest_reported\""
         );
         assert_eq!(
-            serde_json::to_string(&Confidence::NeedsResearch).unwrap(),
-            "\"needs_research\""
+            serde_json::to_string(&Confidence::Medium).unwrap(),
+            "\"medium\""
         );
     }
 

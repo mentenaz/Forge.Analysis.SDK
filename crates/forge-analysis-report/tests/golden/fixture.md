@@ -13,16 +13,17 @@
 ## Index
 
 1. [Overview](#overview) — What was analysed, whether the picture is complete, and one count for everything we could not see.
-2. [Entry points](#entry-points) (1) — What runs first: runtime and install entry files, and declared entries that do not match any analysed file.
-3. [Execution timeline](#execution-timeline) (3) — When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.
-4. [Effects](#effects) (3) — What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.
-5. [Data flows](#data-flows) (1) — Data from the network or a file that can reach code execution or a command, from where it enters to where it is used.
-6. [Install scripts and shell commands](#install-scripts-and-shell-commands) (1) — Every command a project file asks a tool or package manager to run (package.json scripts, editor tasks, agent hooks, git settings and more): when it runs, and the commands inside it that we could not follow.
-7. [Dependencies](#dependencies) (2) — Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.
-8. [Unresolved](#unresolved) (3) — Places where static analysis cannot say what happens (computed code, dynamic loads, shell commands). Each one hides behaviour.
-9. [Unlinked imports](#unlinked-imports) (3) — Imports we could not follow to their source: packages, missing files and names that are not exported.
-10. [Not analysed](#not-analysed) (5) — Files and folders that were not read as code, by kind, and anything skipped by a limit.
-11. [Function index](#function-index) (3) — Every function with its lanes, effects, callers and the facts inside it. "Other calls" counts calls that are not to a function in the same file: followed across files (through an import or a prop), matched to a fact, or not traced.
+2. [Findings](#findings) (0) — What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
+3. [Entry points](#entry-points) (1) — What runs first: runtime and install entry files, and declared entries that do not match any analysed file.
+4. [Execution timeline](#execution-timeline) (3) — When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.
+5. [Effects](#effects) (3) — What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.
+6. [Data flows](#data-flows) (1) — Data from the network or a file that can reach code execution or a command, from where it enters to where it is used.
+7. [Install scripts and shell commands](#install-scripts-and-shell-commands) (1) — Every command a project file asks a tool or package manager to run (package.json scripts, editor tasks, agent hooks, git settings and more): when it runs, and the commands inside it that we could not follow.
+8. [Dependencies](#dependencies) (2) — Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.
+9. [Unresolved](#unresolved) (3) — Places where static analysis cannot say what happens (computed code, dynamic loads, shell commands). Each one hides behaviour.
+10. [Unlinked imports](#unlinked-imports) (3) — Imports we could not follow to their source: packages, missing files and names that are not exported.
+11. [Not analysed](#not-analysed) (5) — Files and folders that were not read as code, by kind, and anything skipped by a limit.
+12. [Function index](#function-index) (3) — Every function with its lanes, effects, callers and the facts inside it. "Other calls" counts calls that are not to a function in the same file: followed across files (through an import or a prop), matched to a fact, or not traced.
 
 <a id="overview"></a>
 
@@ -52,9 +53,19 @@ What was analysed, whether the picture is complete, and one count for everything
 
 [Back to the index](#index)
 
+<a id="findings"></a>
+
+## 2. Findings
+
+What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
+
+No findings from these rules. This does not mean the code is safe.
+
+[Back to the index](#index)
+
 <a id="entry-points"></a>
 
-## 2. Entry points
+## 3. Entry points
 
 What runs first: runtime and install entry files, and declared entries that do not match any analysed file.
 
@@ -78,7 +89,7 @@ None found.
 
 <a id="execution-timeline"></a>
 
-## 3. Execution timeline
+## 4. Execution timeline
 
 When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.
 
@@ -102,7 +113,7 @@ Runs once, later (a timer or a callback).
 
 <a id="effects"></a>
 
-## 4. Effects
+## 5. Effects
 
 What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.
 
@@ -122,7 +133,7 @@ What the code does to the outside world: files, network, processes, environment 
 
 <a id="data-flows"></a>
 
-## 5. Data flows
+## 6. Data flows
 
 Data from the network or a file that can reach code execution or a command, from where it enters to where it is used.
 
@@ -136,7 +147,7 @@ Each line: where the data is used, where it came from, and the expression it cam
 
 <a id="install-scripts-and-shell-commands"></a>
 
-## 6. Install scripts and shell commands
+## 7. Install scripts and shell commands
 
 Every command a project file asks a tool or package manager to run (package.json scripts, editor tasks, agent hooks, git settings and more): when it runs, and the commands inside it that we could not follow.
 
@@ -150,7 +161,7 @@ Every command a project file asks a tool or package manager to run (package.json
 
 <a id="dependencies"></a>
 
-## 7. Dependencies
+## 8. Dependencies
 
 Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.
 
@@ -163,7 +174,7 @@ Every declared dependency with where its code comes from: registry, git, URL, lo
 
 <a id="unresolved"></a>
 
-## 8. Unresolved
+## 9. Unresolved
 
 Places where static analysis cannot say what happens (computed code, dynamic loads, shell commands). Each one hides behaviour.
 
@@ -184,7 +195,7 @@ A command in a script that is not `node <file>` or `npm run <script>`, or one bu
 
 <a id="unlinked-imports"></a>
 
-## 9. Unlinked imports
+## 10. Unlinked imports
 
 Imports we could not follow to their source: packages, missing files and names that are not exported.
 
@@ -204,7 +215,7 @@ Code from a package. Its behaviour was not analysed. (A path alias from a bundle
 
 <a id="not-analysed"></a>
 
-## 10. Not analysed
+## 11. Not analysed
 
 Files and folders that were not read as code, by kind, and anything skipped by a limit.
 
@@ -226,7 +237,7 @@ Another 3 skipped items were counted but not listed, because the intake record l
 
 <a id="function-index"></a>
 
-## 11. Function index
+## 12. Function index
 
 Every function with its lanes, effects, callers and the facts inside it. "Other calls" counts calls that are not to a function in the same file: followed across files (through an import or a prop), matched to a fact, or not traced.
 

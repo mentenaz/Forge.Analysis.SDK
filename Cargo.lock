@@ -141,6 +141,7 @@ dependencies = [
  "forge-analysis-core",
  "forge-analysis-intake",
  "forge-analysis-report",
+ "forge-analysis-research",
  "forge-analysis-schema",
  "serde",
  "serde_json",
@@ -198,6 +199,14 @@ dependencies = [
  "forge-analysis-schema",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "forge-analysis-research"
+version = "0.0.1"
+dependencies = [
+ "forge-analysis-report",
+ "forge-analysis-schema",
 ]
 
 [[package]]

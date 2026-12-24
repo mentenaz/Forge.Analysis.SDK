@@ -1,0 +1,13 @@
+[package]
+name = "forge-analysis-research"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+forge-analysis-schema.workspace = true
+forge-analysis-report = { path = "../forge-analysis-report" }

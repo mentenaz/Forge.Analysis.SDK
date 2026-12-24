@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 8,
+    "schema": 9,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "fc72c706ef0551e9255916d6803b48eb637da4260a8b5c0888a5504a409f42f3",
@@ -18,8 +18,16 @@
       "anchor": "overview"
     },
     {
-      "section": "entry_points",
+      "section": "findings",
       "number": 2,
+      "title": "Findings",
+      "explanation": "What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.",
+      "count": 9,
+      "anchor": "findings"
+    },
+    {
+      "section": "entry_points",
+      "number": 3,
       "title": "Entry points",
       "explanation": "What runs first: runtime and install entry files, and declared entries that do not match any analysed file.",
       "count": 1,
@@ -27,7 +35,7 @@
     },
     {
       "section": "timeline",
-      "number": 3,
+      "number": 4,
       "title": "Execution timeline",
       "explanation": "When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.",
       "count": 1,
@@ -35,7 +43,7 @@
     },
     {
       "section": "effects",
-      "number": 4,
+      "number": 5,
       "title": "Effects",
       "explanation": "What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.",
       "count": 1,
@@ -43,7 +51,7 @@
     },
     {
       "section": "flows",
-      "number": 5,
+      "number": 6,
       "title": "Data flows",
       "explanation": "Data from the network or a file that can reach code execution or a command, from where it enters to where it is used.",
       "count": 0,
@@ -51,7 +59,7 @@
     },
     {
       "section": "scripts",
-      "number": 6,
+      "number": 7,
       "title": "Install scripts and shell commands",
       "explanation": "Every command a project file asks a tool or package manager to run (package.json scripts, editor tasks, agent hooks, git settings and more): when it runs, and the commands inside it that we could not follow.",
       "count": 10,
@@ -59,7 +67,7 @@
     },
     {
       "section": "dependencies",
-      "number": 7,
+      "number": 8,
       "title": "Dependencies",
       "explanation": "Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.",
       "count": 0,
@@ -67,7 +75,7 @@
     },
     {
       "section": "unresolved",
-      "number": 8,
+      "number": 9,
       "title": "Unresolved",
       "explanation": "Places where static analysis cannot say what happens (computed code, dynamic loads, shell commands). Each one hides behaviour.",
       "count": 9,
@@ -75,7 +83,7 @@
     },
     {
       "section": "unlinked",
-      "number": 9,
+      "number": 10,
       "title": "Unlinked imports",
       "explanation": "Imports we could not follow to their source: packages, missing files and names that are not exported.",
       "count": 0,
@@ -83,7 +91,7 @@
     },
     {
       "section": "not_analysed",
-      "number": 10,
+      "number": 11,
       "title": "Not analysed",
       "explanation": "Files and folders that were not read as code, by kind, and anything skipped by a limit.",
       "count": 13,
@@ -91,7 +99,7 @@
     },
     {
       "section": "functions",
-      "number": 11,
+      "number": 12,
       "title": "Function index",
       "explanation": "Every function with its lanes, effects, callers and the facts inside it. \"Other calls\" counts calls that are not to a function in the same file: followed across files (through an import or a prop), matched to a fact, or not traced.",
       "count": 1,
@@ -179,6 +187,305 @@
     "mirrored_output": [],
     "unreached_functions": 0
   },
+  "findings": [
+    {
+      "id": "finding:5ce1139ba96d0a20",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": ".cargo/config.toml",
+          "truncated": false,
+          "original_len": 18,
+          "sha256": "9a4f3e4537ebb7474452d131b0d969d89a51286f4269aac5ef268e712be17268"
+        },
+        "start_line": 2,
+        "end_line": 2,
+        "start_byte": 24,
+        "end_byte": 27
+      },
+      "detail": {
+        "text": "x",
+        "truncated": false,
+        "original_len": 1,
+        "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:d2ad2bc303656b71"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:75e7561af76f15d8",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": ".claude/settings.json",
+          "truncated": false,
+          "original_len": 21,
+          "sha256": "f27ac6f39d89fe021c56900069198aa7d9968f2cd6645c00b11ffd1b78fcf546"
+        },
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte": 64,
+        "end_byte": 73
+      },
+      "detail": {
+        "text": "sh x.sh",
+        "truncated": false,
+        "original_len": 7,
+        "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:16cdb165148db5fb"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:3ec9810105403596",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": ".codex/config.toml",
+          "truncated": false,
+          "original_len": 18,
+          "sha256": "f32a51ab0e49c380ad5e0cfea774308e9720411df829fa54269505e70b58e039"
+        },
+        "start_line": 1,
+        "end_line": 3,
+        "start_byte": 0,
+        "end_byte": 70
+      },
+      "detail": {
+        "text": "npx -y some-server",
+        "truncated": false,
+        "original_len": 18,
+        "sha256": "b3c7516fb7afaed9834565a52d437aa963aa40823477c12b911f9195d6e6ed2d"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:d9b0e830d74cb605"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:31d7bc98e8399ddc",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": ".devcontainer/devcontainer.json",
+          "truncated": false,
+          "original_len": 31,
+          "sha256": "24ad71c8613ddcf6fd23818cb3bb477a1fb6d83af4550b0bad43099813088686"
+        },
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte": 21,
+        "end_byte": 30
+      },
+      "detail": {
+        "text": "sh x.sh",
+        "truncated": false,
+        "original_len": 7,
+        "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:7b70dd9ab2773d0f"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:4f58d2bf953b39dc",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": ".mcp.json",
+          "truncated": false,
+          "original_len": 9,
+          "sha256": "d5d3368a61f8d02e085f7a4cb666ee471cf5383690a04b64c839c6ae2080ceb9"
+        },
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte": 35,
+        "end_byte": 40
+      },
+      "detail": {
+        "text": "npx -y some-server",
+        "truncated": false,
+        "original_len": 18,
+        "sha256": "b3c7516fb7afaed9834565a52d437aa963aa40823477c12b911f9195d6e6ed2d"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:cf5ec2b980c080a5"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:15e6205d4239d1fc",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": ".vscode/tasks.json",
+          "truncated": false,
+          "original_len": 18,
+          "sha256": "7d76d7533653c23b753fc7ce638cf64bdb5e419927d276af836d3a03fdf1745a"
+        },
+        "start_line": 5,
+        "end_line": 5,
+        "start_byte": 124,
+        "end_byte": 128
+      },
+      "detail": {
+        "text": "sh x.sh",
+        "truncated": false,
+        "original_len": 7,
+        "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:f8a2dda6c11e266d"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:b82b374d5d68eae4",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": "mise.toml",
+          "truncated": false,
+          "original_len": 9,
+          "sha256": "3c9056799ce8e353b18de841a8b9c8492d46cb096e063c86fb0ce54cfcd117c2"
+        },
+        "start_line": 2,
+        "end_line": 2,
+        "start_byte": 16,
+        "end_byte": 29
+      },
+      "detail": {
+        "text": "sh enter.sh",
+        "truncated": false,
+        "original_len": 11,
+        "sha256": "e4456c0304a7b09f588cad156064d45698ddc06ac5ca35abd6a359faa691be8f"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:ab07c50cb10de85d"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:ed5202f4f6b53c30",
+      "rule": "automatic_command",
+      "category": "supply_chain",
+      "severity": "medium",
+      "confidence": "high",
+      "title": "A command can run without anyone asking",
+      "at": {
+        "file": {
+          "text": "pyproject.toml",
+          "truncated": false,
+          "original_len": 14,
+          "sha256": "50c86b7ed8ac2cf95bd48334961bf0530cdc77b5a56f852c5c61b89d735fd711"
+        },
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte": 96,
+        "end_byte": 105
+      },
+      "detail": {
+        "text": "tools",
+        "truncated": false,
+        "original_len": 5,
+        "sha256": "f9d35d43770d39092a663e665e82ae1d84a9e0da3d0d10c407acada6a40cd281"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:6258b08d0dbeb880"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:dafd0d3d3d075544",
+      "rule": "install_script_runs",
+      "category": "supply_chain",
+      "severity": "low",
+      "confidence": "high",
+      "title": "A script can run when the package is installed",
+      "at": {
+        "file": {
+          "text": "composer.json",
+          "truncated": false,
+          "original_len": 13,
+          "sha256": "d2ab9925cad7eac58e0ff4cc0d251a937ecf49e4b6bf57f8b95aab76648a9d34"
+        },
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte": 31,
+        "end_byte": 40
+      },
+      "detail": {
+        "text": "sh x.sh",
+        "truncated": false,
+        "original_len": 7,
+        "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:51f1f855c3494224"
+      ],
+      "references": [],
+      "next": "review_manually"
+    }
+  ],
   "entry_points": {
     "basis": "roots",
     "runtime": [

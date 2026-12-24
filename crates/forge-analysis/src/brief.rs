@@ -7,7 +7,7 @@
 
 use forge_analysis_report::{NotAnalysedKind, Report};
 pub use forge_analysis_schema::Scope;
-use forge_analysis_schema::{Effect, Lane, ScriptTrigger, UnresolvedReason};
+use forge_analysis_schema::{Confidence, Effect, Lane, RuleId, ScriptTrigger, Severity, UnresolvedReason};
 use serde::Serialize;
 
 /// A brief never lists more reasons than this.
@@ -60,6 +60,17 @@ pub struct Reason {
     pub count: u32,
 }
 
+/// The findings of one rule, counted. No text from the analysed code is ever in the brief.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BriefFinding {
+    pub rule: RuleId,
+    pub severity: Severity,
+    pub confidence: Confidence,
+    pub count: u32,
+    /// How many of them are in a test folder or a test-named file. They are included in `count`.
+    pub in_tests: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Brief {
     /// The `REPORT_SCHEMA` of the report this brief was made from.
@@ -80,6 +91,9 @@ pub struct Brief {
     /// is unknown). Always shown, even when zero. It does not change the verdict: almost every real
     /// project has some, and each one is listed in the report.
     pub untraced: u32,
+    /// One entry for each rule that matched, most severe first. It does not change the verdict.
+    /// Empty means only that the rules matched nothing.
+    pub findings: Vec<BriefFinding>,
 }
 
 fn count(n: usize) -> u32 {
@@ -225,6 +239,19 @@ pub fn brief(report: &Report) -> Brief {
         Verdict::NothingFound
     };
 
+    // The report's findings are already in order, with each rule's together.
+    let findings = report
+        .findings
+        .chunk_by(|a, b| a.rule == b.rule)
+        .map(|g| BriefFinding {
+            rule: g[0].rule,
+            severity: g[0].severity,
+            confidence: g[0].confidence,
+            count: count(g.len()),
+            in_tests: count(g.iter().filter(|f| f.in_test).count()),
+        })
+        .collect();
+
     Brief {
         report_schema: report.header.schema,
         snapshot_sha256: report.header.snapshot_sha256.as_str().to_string(),
@@ -235,6 +262,7 @@ pub fn brief(report: &Report) -> Brief {
         not_examined: report.overview.files_not_analysed,
         files_analysed: report.overview.files_analysed,
         untraced: count(untraced),
+        findings,
     }
 }
 
@@ -631,6 +659,35 @@ require(m);
         assert!(doc.contains(&format!("At most {MAX_REASONS}")));
         for scope in ["full", "quick"] {
             assert!(doc.contains(&format!("`{scope}`")), "{scope}");
+        }
+        // Every rule and grade a finding can carry is named.
+        use forge_analysis_schema::{Confidence, RuleId, Severity};
+        for rule in [
+            RuleId::NetworkDataReachesCode,
+            RuleId::NetworkDataReachesCommand,
+            RuleId::CallsServerChosenCode,
+            RuleId::InstallScriptRuns,
+            RuleId::InstallTimeEffect,
+            RuleId::AutomaticCommand,
+            RuleId::DependencyOutsideRegistry,
+            RuleId::CodeChosenAtRunTime,
+        ] {
+            let name = serde_json::to_value(rule).unwrap().as_str().unwrap().to_string();
+            // The row also has to give the grades the code gives.
+            let severity = serde_json::to_value(rule.severity()).unwrap().as_str().unwrap().to_string();
+            let confidence = serde_json::to_value(rule.confidence()).unwrap().as_str().unwrap().to_string();
+            let row = doc.lines().find(|l| l.starts_with(&format!("| `{name}` |")));
+            let row = row.unwrap_or_else(|| panic!("{name} is not in the contract"));
+            assert!(row.ends_with(&format!("| `{severity}` | `{confidence}` |")), "{row}");
+        }
+        for grade in [Severity::Info, Severity::Low, Severity::Medium, Severity::High] {
+            assert!(doc.contains(&format!("`{}`", serde_json::to_value(grade).unwrap().as_str().unwrap())));
+        }
+        for grade in [Confidence::Low, Confidence::Medium, Confidence::High] {
+            assert!(doc.contains(&format!("`{}`", serde_json::to_value(grade).unwrap().as_str().unwrap())));
+        }
+        for field in ["rule", "severity", "confidence", "count", "in_tests"] {
+            assert!(doc.contains(&format!("`{field}`")), "{field}");
         }
         // Every field the brief writes is described.
         let b = brief(&analyze_files(vec![file("index.js", "let a;\n")], &RunOptions::default()).unwrap());

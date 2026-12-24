@@ -8,7 +8,7 @@
 
 use crate::model::*;
 use forge_analysis_schema::{
-    DepSection, DependencySource, Delay, Effect, EntryBasis, FactKind, FlowSink, FnId, Lane, Mode, Quoted,
+    Confidence, Severity, DepSection, DependencySource, Delay, Effect, EntryBasis, FactKind, FlowSink, FnId, Lane, Mode, Quoted,
     Scope, ScriptTrigger, Span, UnlinkedReason, UnresolvedReason, UrlValue,
 };
 use std::collections::HashMap;
@@ -420,6 +420,7 @@ fn document(r: &Report, functions_apart: bool) -> String {
     }
 
     overview(&mut w, r);
+    findings(&mut w, r);
     entry_points(&mut w, r);
     timeline(&mut w, r);
     effects(&mut w, r);
@@ -490,6 +491,68 @@ fn overview(w: &mut W, r: &Report) {
     w.item(&format!("Facts found: {}", o.facts));
     let kinds: Vec<String> = o.fact_counts.iter().map(|f| format!("{} {}", f.count, kind_word(f.kind))).collect();
     w.item(&format!("Facts by kind: {}", kinds.join(", ")));
+    w.back();
+}
+
+fn severity_word(s: Severity) -> &'static str {
+    match s {
+        Severity::High => "high",
+        Severity::Medium => "medium",
+        Severity::Low => "low",
+        Severity::Info => "info",
+    }
+}
+
+fn confidence_word(c: Confidence) -> &'static str {
+    match c {
+        Confidence::High => "high",
+        Confidence::Medium => "medium",
+        Confidence::Low => "low",
+    }
+}
+
+/// One group per rule, in the order the findings arrive (most severe first).
+fn findings(w: &mut W, r: &Report) {
+    w.heading(&SectionId::Findings);
+    if r.findings.is_empty() {
+        w.line("No findings from these rules. This does not mean the code is safe.");
+        w.blank();
+    }
+    for g in r.findings.chunk_by(|a, b| a.rule == b.rule) {
+        let first = &g[0];
+        let title = format!(
+            "{}: {} severity, {} confidence",
+            first.title,
+            severity_word(first.severity),
+            confidence_word(first.confidence)
+        );
+        let refs: Vec<String> = first.references.iter().map(|x| format!("{}-{}", x.scheme.to_uppercase(), x.id)).collect();
+        let note = if refs.is_empty() {
+            "Next step: review manually.".to_string()
+        } else {
+            format!("Weakness class: {}. Next step: review manually.", refs.join(", "))
+        };
+        w.group(&title, &note, g.len(), |w| {
+            for f in g {
+                let mut s = loc(&f.at);
+                match &f.from {
+                    Some(from) => {
+                        let _ = write!(s, ": data from {} at {}", oq(&f.detail), loc(from));
+                    }
+                    None if f.detail.is_some() => {
+                        let _ = write!(s, ": {}", oq(&f.detail));
+                    }
+                    None => {}
+                }
+                if f.in_test {
+                    s.push_str(" (in a test file)");
+                }
+                let facts: Vec<String> = f.support.iter().map(|i| code(i.as_str())).collect();
+                let _ = write!(s, " (rests on {})", facts.join(", "));
+                w.item(&s);
+            }
+        });
+    }
     w.back();
 }
 

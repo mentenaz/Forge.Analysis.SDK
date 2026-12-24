@@ -30,7 +30,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 
 ```json
 {
-  "report_schema": 8,
+  "report_schema": 9,
   "snapshot_sha256": "<64 hex characters>",
   "verdict": "review",
   "scope": "full",
@@ -38,7 +38,8 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
   "reasons": [ { "kind": "install_script", "count": 1 }, { "kind": "automatic_command", "count": 2 } ],
   "not_examined": 7,
   "files_analysed": 0,
-  "untraced": 0
+  "untraced": 0,
+  "findings": [ { "rule": "install_script_runs", "severity": "low", "confidence": "high", "count": 1, "in_tests": 0 } ]
 }
 ```
 
@@ -53,6 +54,32 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 | `not_examined` | Files that were not read as code (documents, images, binaries, archives, build files not read yet, and in a quick scan every code file left out). Always present, even when zero. |
 | `files_analysed` | Code files that were read. |
 | `untraced` | Places where static analysis cannot say what happens (a computed `require`, a call whose target is unknown). Always present, even when zero. **It does not change the verdict**: almost every real project has some, and every one is listed in the report. Read it as a size: 3 and 300,000 are different projects. |
+| `findings` | What fixed rules concluded, one entry per rule that matched, most severe first. Always present, possibly empty. **It does not change the verdict.** See below. |
+
+## Findings
+
+Each entry is `rule`, `severity`, `confidence`, `count` and `in_tests`. They hold fixed words and numbers only, never
+text from the analysed code; the report has each finding with its place and the facts it rests on.
+
+- `severity` (how much it matters): `high`, `medium`, `low`, `info`.
+- `confidence` (how sure it is there): `high`, `medium`, `low`.
+- `count`: how many places. `in_tests`: how many of those are in a test folder or a test-named file. They are included
+  in `count` and are not graded lower, because anyone can choose a file name.
+
+| `rule` | What it says the code can do | `severity` | `confidence` |
+|---|---|---|---|
+| `network_data_reaches_code` | Network data can reach code execution. | `high` | `medium` |
+| `network_data_reaches_command` | Network data can reach a command. | `high` | `medium` |
+| `calls_server_chosen_code` | Code can call something the server chose. | `high` | `low` |
+| `install_script_runs` | A script can run when the package is installed. | `low` | `high` |
+| `install_time_effect` | Install-time code can use the network, start processes, change files or load code. | `medium` | `medium` |
+| `automatic_command` | A command can run without anyone asking. | `medium` | `high` |
+| `dependency_outside_registry` | A dependency can come from outside the package registry. | `low` | `high` |
+| `code_chosen_at_run_time` | Code or a module can be chosen at run time. | `low` | `high` |
+
+**An empty list means only that these rules matched nothing.** A program that shows findings must never present an empty
+list as safe. A quick scan reads less, so its list can be shorter than a full scan's; its verdict already says it is
+incomplete. A program that does not know a `rule` must show it generically and not drop it.
 
 ## The verdict
 

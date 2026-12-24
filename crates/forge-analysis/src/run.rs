@@ -29,8 +29,9 @@ use std::time::{Duration, Instant};
 /// 5: script triggers gain `on_open`, `on_git` and `on_build`. 6: the report gains `notice`.
 /// 7: the brief gains `untraced` and the reasons `no_code_read` and `entry_point_missing`.
 /// 8: `functions.untraced_by_callee[].sites` is removed (a copy of each function's `untraced_calls`) and
-/// replaced by `functions` and `files` counts.
-pub const REPORT_SCHEMA: u32 = 8;
+/// replaced by `functions` and `files` counts. 9: the report gains `findings` (a new section, so the
+/// later sections are renumbered) and the brief gains `findings`.
+pub const REPORT_SCHEMA: u32 = 9;
 
 /// Lets another thread stop a run. The run looks at it between files, so one very large file is
 /// bounded by the size limits, not by this flag.
@@ -270,7 +271,7 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
         mode: Mode::StaticOnly,
         scope: opts.scope,
     };
-    build(&ReportInput {
+    let mut report = build(&ReportInput {
         header,
         linked: &linked,
         files: &inputs,
@@ -278,7 +279,10 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
         not_analysed: &not_analysed,
         unrecorded_skips: snap.skipped_dropped(),
     })
-    .map_err(RunError::Report)
+    .map_err(RunError::Report)?;
+    let findings = forge_analysis_research::findings(&report);
+    report.set_findings(findings);
+    Ok(report)
 }
 
 #[cfg(test)]

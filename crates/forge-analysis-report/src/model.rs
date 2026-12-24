@@ -3,16 +3,17 @@
 //! No section ever drops an item: a long section is grouped, never cut.
 
 use forge_analysis_schema::{
-    DependencyInfo, Effect, EffectUse, EntryBasis, EntryIssue, FactId, FactKind, FlowSink, FnId, Header, Lane,
+    DependencyInfo, Effect, EffectUse, EntryBasis, EntryIssue, FactId, FactKind, Finding, FlowSink, FnId, Header, Lane,
     Quoted, RelPath, ScriptTrigger, Span, Timing, UnlinkedReason, UnresolvedReason, UrlValue,
 };
 use serde::Serialize;
 
-/// The eleven sections, in report order.
+/// The twelve sections, in report order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SectionId {
     Overview,
+    Findings,
     EntryPoints,
     Timeline,
     Effects,
@@ -26,8 +27,9 @@ pub enum SectionId {
 }
 
 impl SectionId {
-    pub const ALL: [SectionId; 11] = [
+    pub const ALL: [SectionId; 12] = [
         SectionId::Overview,
+        SectionId::Findings,
         SectionId::EntryPoints,
         SectionId::Timeline,
         SectionId::Effects,
@@ -47,6 +49,7 @@ impl SectionId {
     pub fn anchor(self) -> &'static str {
         match self {
             SectionId::Overview => "overview",
+            SectionId::Findings => "findings",
             SectionId::EntryPoints => "entry-points",
             SectionId::Timeline => "execution-timeline",
             SectionId::Effects => "effects",
@@ -63,6 +66,7 @@ impl SectionId {
     pub fn title(self) -> &'static str {
         match self {
             SectionId::Overview => "Overview",
+            SectionId::Findings => "Findings",
             SectionId::EntryPoints => "Entry points",
             SectionId::Timeline => "Execution timeline",
             SectionId::Effects => "Effects",
@@ -81,6 +85,9 @@ impl SectionId {
         match self {
             SectionId::Overview => {
                 "What was analysed, whether the picture is complete, and one count for everything we could not see."
+            }
+            SectionId::Findings => {
+                "What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing."
             }
             SectionId::EntryPoints => {
                 "What runs first: runtime and install entry files, and declared entries that do not match any analysed file."
@@ -479,6 +486,8 @@ pub struct Report {
     pub notice: &'static str,
     pub index: Vec<IndexEntry>,
     pub overview: Overview,
+    /// Filled by `set_findings`; the rules live in `forge-analysis-research`.
+    pub findings: Vec<Finding>,
     pub entry_points: EntryPoints,
     pub timeline: Timeline,
     pub effects: Vec<EffectGroup>,

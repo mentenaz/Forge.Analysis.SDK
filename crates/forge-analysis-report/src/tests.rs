@@ -191,10 +191,10 @@ fn a_fact_no_function_claims_is_listed_as_unplaced() {
 }
 
 #[test]
-fn the_index_has_eleven_numbered_sections_and_its_counts_match_the_sections() {
+fn the_index_has_twelve_numbered_sections_and_its_counts_match_the_sections() {
     let r = fixture().run();
-    assert_eq!(r.index.len(), 11);
-    assert_eq!(r.index.iter().map(|i| i.number).collect::<Vec<_>>(), (1..=11).collect::<Vec<u8>>());
+    assert_eq!(r.index.len(), 12);
+    assert_eq!(r.index.iter().map(|i| i.number).collect::<Vec<_>>(), (1..=12).collect::<Vec<u8>>());
     assert!(r.index.iter().all(|i| !i.explanation.is_empty() && !i.anchor.is_empty()));
     let count = |s: SectionId| r.index.iter().find(|i| i.section == s).unwrap().count;
     assert_eq!(count(SectionId::Overview), None);
@@ -214,7 +214,7 @@ fn anchors_are_unique() {
     let mut a: Vec<_> = SectionId::ALL.iter().map(|s| s.anchor()).collect();
     a.sort();
     a.dedup();
-    assert_eq!(a.len(), 11);
+    assert_eq!(a.len(), 12);
 }
 
 #[test]
@@ -619,7 +619,7 @@ fn an_empty_section_says_so() {
     let mut fx = fixture();
     fx.facts_a.retain(|f| f.kind() != FactKind::Flow);
     let md = to_markdown(&fx.run());
-    let flows = md.split("## 5. Data flows").nth(1).unwrap().split("## 6.").next().unwrap();
+    let flows = md.split("## 6. Data flows").nth(1).unwrap().split("## 7.").next().unwrap();
     assert!(flows.contains("None found."));
 }
 

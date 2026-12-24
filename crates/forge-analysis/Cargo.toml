@@ -14,6 +14,7 @@ forge-analysis-catalog.workspace = true
 forge-analysis-intake = { path = "../forge-analysis-intake" }
 forge-analysis-core = { path = "../forge-analysis-core" }
 forge-analysis-report = { path = "../forge-analysis-report" }
+forge-analysis-research = { path = "../forge-analysis-research" }
 serde.workspace = true
 
 [dev-dependencies]

@@ -20,7 +20,7 @@ It still lacks steps 9 to 20 and a "Legal and notices" section.
 - **Nothing is skipped silently.** Every item is a fact, an unresolved fact with a reason, or a line
   in the coverage counts. People will try to find loopholes, so anything we cannot trace must still
   be counted and listed.
-- **Three layers:** facts, evidence, findings. The findings layer is not built yet.
+- **Three layers:** facts, evidence, findings. Findings: first slice built (see below). Evidence (from runs) is not built.
 - **`Quoted` is the only home for target text.** Anything copied from the analysed code is a
   `Quoted`. Everything Forge writes itself is a closed enum or a `&'static str`.
 - **The schema is Serialize-only.** Nothing deserializes a forged `Quoted`.
@@ -36,21 +36,30 @@ It still lacks steps 9 to 20 and a "Legal and notices" section.
 | `forge-analysis-catalog` | What known modules, calls and members do (Node defaults). |
 | `forge-analysis-intake` | Folder or in-memory files in, hashed read-only snapshot out. Size, count and depth limits, skip reasons. `snapshot` for a folder, `snapshot_from_memory` for `MemFile`s. |
 | `forge-analysis-core` | The analysis: parsing with oxc, `imports/` (visitor, call graph, flow, linker, package.json). Pure: no process, network or file access. |
-| `forge-analysis-report` | Builds the 11-section report model, then JSON and Markdown. Never drops an item: long sections are grouped. |
+| `forge-analysis-report` | Builds the 12-section report model, then JSON and Markdown. Never drops an item: long sections are grouped. |
+| `forge-analysis-research` | The findings layer: fixed rules over a built report. Pure. `findings(&Report)`. |
 | `forge-analysis` | **The library.** `analyze_folder`, `analyze_files`, `analyze_snapshot`, `RunOptions` (limits, time budget, cancel flag), `brief`. Owns `REPORT_SCHEMA`. |
 | `forge-analysis-cli` | Command line over the library (`--quick`, `--brief`, `--out`). `analyze_folder` is a thin wrapper kept for the tests. |
 
-Planned and not built: a fetch crate (registry downloads) and a research crate.
+Planned and not built: a fetch crate (registry downloads).
 
 ## How a run works
 
 intake (snapshot, hash) → per file: `analyze_package` for `package.json`, `analyze_file_full` for code →
-`link_project` (follows imports across files) → `build` (report) → optional `brief`.
+`link_project` (follows imports across files) → `build` (report) → `findings` (research crate, put in with
+`Report::set_findings`) → optional `brief`.
 The time budget and cancel flag are checked between files only. One huge file is bounded by the size
 limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Stopped`.
 
 ## Analysis facts worth knowing
 
+- **Findings** (decided by Francois, 24 Dec 2026: designed for the Restricted Mode dialog first, both grades kept). Types in the
+  schema (`findings.rs`: closed `RuleId`, grades and titles fixed per rule); rules in `forge-analysis-research`. A finding always
+  cites facts. Titles say what code *can* do; an empty list is never "safe". Test files are marked (`in_test`), never graded lower.
+  Untraced calls are counts, not findings. The brief carries one counted entry per rule (no target text) and its verdict does
+  **not** depend on findings. The design document puts the rules before the report; they read the built report instead, which
+  already has flows, scripts, lanes and dependencies.
+  Next slice: install script fetches and runs something (needs command text interpreted). Later: advisory matching (OSV).
 - **Flows** (`flow.rs`): sources are network calls (fetch, https.get, XHR, WebSocket). Sinks are code arguments (eval, Function,
   vm, exec/spawn, worker, timer string) and callee sinks (`FlowSink::Callee`). Propagation follows oxc symbols. Each tainted value
   has a kind (`Kind`): `Data` (carries network data: strings, parsed JSON, objects built from it, the result of a helper), `Maker`
@@ -71,10 +80,10 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   per call and may need an index later.
 - A quadratic `Vec::contains` on nested function chains (`a=>a=>...`) was fixed in step 20. The slow test
   `long_chains_without_brackets` exercises 2 MiB chains.
-- `REPORT_SCHEMA` is 8. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
+- `REPORT_SCHEMA` is 9. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
   the JSON changes in a way a reader could meet (a new or renamed field, a new value of a written enum, a changed
   meaning; removals always). A change that only alters what the engine finds does not bump it. Goldens change with
-  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts.
+  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief.
 - **Quick scan** (`RunOptions.scope = Scope::Quick`, CLI `--quick`/`-q`): analyses every `package.json` (any depth), the
   files its install hooks run, and what those load (followed with `FileIndex`, same resolver as the linker). Other code
   is `NotAnalysedKind::OutOfScope`; non-code keeps its usual kind. Report and brief are always incomplete under quick
@@ -125,8 +134,7 @@ Done: steps 1 to 21, up to the library crate with in-memory input, time budget, 
 (step 21). Step 20 fixed the call-graph slowdown. Step 19 added tainted-callee flows.
 Steps 16 to 21 and the licence commits (third-party notices, GPL licence, report notice, this file's rewrite) are
 committed and pushed (private repo `mentenaz/Forge.Analysis.SDK`, branch `master`). The fast workspace test passes
-(22 Nov 2026, Rust 1.100.0). The notice wording change (see Legal and notices) is committed locally and not pushed. The
-`notices` CI job had not been checked on GitHub when this was written.
+(24 Dec 2026). CI, including the `notices` job, passed on the commits pushed on 23 Nov 2026.
 **Milestone 1 signed off by Francois on 22 Nov 2026** (engineering sign-off, not legal sign-off), after the full workspace
 test passed in release mode on Rust 1.100.0 (`cargo test --workspace --release`, slow robustness suite 232 s, no failures).
 Scope as agreed: JS/TS static analysis plus the auto-run config readers, report, brief, library and CLI; the rules and known
@@ -160,7 +168,7 @@ projects, not only fixtures.
    belongs to that exact content). The contract for readers is `docs/brief-contract.md`; a test
    (`the_contract_document_names_every_verdict_scope_reason_and_field`) fails if the code and the document drift
    apart, so update the document whenever a verdict, scope, reason kind or brief field changes.
-4. Then: the findings layer, lockfile and advisory matching (OSV), the fetch crate, typed receivers,
+4. Then: the findings layer (first slice done), lockfile and advisory matching (OSV), the fetch crate, typed receivers (done),
    catalog breadth, a command catalog, write-destination
    resolution, and a written bump rule for `REPORT_SCHEMA`.
 

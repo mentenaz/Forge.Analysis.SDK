@@ -7,7 +7,7 @@
 mod brief;
 mod run;
 
-pub use brief::{brief, Brief, Reason, ReasonKind, Scope, Verdict, MAX_REASONS};
+pub use brief::{brief, Brief, BriefFinding, Reason, ReasonKind, Scope, Verdict, MAX_REASONS};
 pub use run::{
     analyze_files, analyze_folder, analyze_snapshot, CancelFlag, RunError, RunOptions, REPORT_SCHEMA,
 };

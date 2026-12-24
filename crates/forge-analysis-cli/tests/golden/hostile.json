@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 8,
+    "schema": 9,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "9ce6978007195f638eeee5bbb73f818d77aa1370dbd1aa0b2d698984b2b370ce",
@@ -18,8 +18,16 @@
       "anchor": "overview"
     },
     {
-      "section": "entry_points",
+      "section": "findings",
       "number": 2,
+      "title": "Findings",
+      "explanation": "What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.",
+      "count": 2,
+      "anchor": "findings"
+    },
+    {
+      "section": "entry_points",
+      "number": 3,
       "title": "Entry points",
       "explanation": "What runs first: runtime and install entry files, and declared entries that do not match any analysed file.",
       "count": 1,
@@ -27,7 +35,7 @@
     },
     {
       "section": "timeline",
-      "number": 3,
+      "number": 4,
       "title": "Execution timeline",
       "explanation": "When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.",
       "count": 1,
@@ -35,7 +43,7 @@
     },
     {
       "section": "effects",
-      "number": 4,
+      "number": 5,
       "title": "Effects",
       "explanation": "What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.",
       "count": 4,
@@ -43,7 +51,7 @@
     },
     {
       "section": "flows",
-      "number": 5,
+      "number": 6,
       "title": "Data flows",
       "explanation": "Data from the network or a file that can reach code execution or a command, from where it enters to where it is used.",
       "count": 0,
@@ -51,7 +59,7 @@
     },
     {
       "section": "scripts",
-      "number": 6,
+      "number": 7,
       "title": "Install scripts and shell commands",
       "explanation": "Every command a project file asks a tool or package manager to run (package.json scripts, editor tasks, agent hooks, git settings and more): when it runs, and the commands inside it that we could not follow.",
       "count": 2,
@@ -59,7 +67,7 @@
     },
     {
       "section": "dependencies",
-      "number": 7,
+      "number": 8,
       "title": "Dependencies",
       "explanation": "Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.",
       "count": 2,
@@ -67,7 +75,7 @@
     },
     {
       "section": "unresolved",
-      "number": 8,
+      "number": 9,
       "title": "Unresolved",
       "explanation": "Places where static analysis cannot say what happens (computed code, dynamic loads, shell commands). Each one hides behaviour.",
       "count": 3,
@@ -75,7 +83,7 @@
     },
     {
       "section": "unlinked",
-      "number": 9,
+      "number": 10,
       "title": "Unlinked imports",
       "explanation": "Imports we could not follow to their source: packages, missing files and names that are not exported.",
       "count": 4,
@@ -83,7 +91,7 @@
     },
     {
       "section": "not_analysed",
-      "number": 10,
+      "number": 11,
       "title": "Not analysed",
       "explanation": "Files and folders that were not read as code, by kind, and anything skipped by a limit.",
       "count": 0,
@@ -91,7 +99,7 @@
     },
     {
       "section": "functions",
-      "number": 11,
+      "number": 12,
       "title": "Function index",
       "explanation": "Every function with its lanes, effects, callers and the facts inside it. \"Other calls\" counts calls that are not to a function in the same file: followed across files (through an import or a prop), matched to a fact, or not traced.",
       "count": 5,
@@ -179,6 +187,74 @@
     "mirrored_output": [],
     "unreached_functions": 4
   },
+  "findings": [
+    {
+      "id": "finding:c7d8f5c4a355393b",
+      "rule": "install_script_runs",
+      "category": "supply_chain",
+      "severity": "low",
+      "confidence": "high",
+      "title": "A script can run when the package is installed",
+      "at": {
+        "file": {
+          "text": "package.json",
+          "truncated": false,
+          "original_len": 12,
+          "sha256": "7ae45ad102eab3b6d7e7896acd08c427a9b25b346470d7bc6507b6481575d519"
+        },
+        "start_line": 4,
+        "end_line": 4,
+        "start_byte": 57,
+        "end_byte": 109
+      },
+      "detail": {
+        "text": "node `echo evil`.js <script>alert(1)</script> | sh",
+        "truncated": false,
+        "original_len": 50,
+        "sha256": "d2ea43e8a4f1b9883b2add7d115d7abf0183ccf11cb100495541ff5ca9510ec6"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:4843d2501fcc55c8"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:242b5f00a6100aa5",
+      "rule": "code_chosen_at_run_time",
+      "category": "unresolved",
+      "severity": "low",
+      "confidence": "high",
+      "title": "Code or a module can be chosen at run time",
+      "at": {
+        "file": {
+          "text": "index.js",
+          "truncated": false,
+          "original_len": 8,
+          "sha256": "e727e4bdf3657fd1d798edcd6b099d6e092f8573cba266154583a746bba0f346"
+        },
+        "start_line": 2,
+        "end_line": 2,
+        "start_byte": 83,
+        "end_byte": 114
+      },
+      "detail": {
+        "text": "require(\"`</details>\\n# pwned\")",
+        "truncated": false,
+        "original_len": 31,
+        "sha256": "a0860936392f95b4ec235b1b4876392dc11c0389d29a734c6564b33e4fba21ec"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:30b3e36a93fa7104"
+      ],
+      "references": [],
+      "next": "review_manually"
+    }
+  ],
   "entry_points": {
     "basis": "declared",
     "runtime": [
