@@ -1,7 +1,7 @@
 # Forge analysis report
 
 - Engine: `forge-analysis 0.0.1`
-- Schema: 9
+- Schema: 10
 - Mode: static only (no code was run)
 - Scope: full (every file we can read as code)
 - Snapshot: `286395761548dfa7a3ee02e6d3ca3534abb33f5af2b50ba052982489a296c0d9`
@@ -13,7 +13,7 @@
 ## Index
 
 1. [Overview](#overview) — What was analysed, whether the picture is complete, and one count for everything we could not see.
-2. [Findings](#findings) (0) — What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
+2. [Findings](#findings) (2) — What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
 3. [Entry points](#entry-points) (1) — What runs first: runtime and install entry files, and declared entries that do not match any analysed file.
 4. [Execution timeline](#execution-timeline) (6) — When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.
 5. [Effects](#effects) (3) — What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.
@@ -59,7 +59,17 @@ What was analysed, whether the picture is complete, and one count for everything
 
 What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
 
-No findings from these rules. This does not mean the code is safe.
+### Code can start a program when it is used: low severity, medium confidence (1)
+
+Next step: review manually.
+
+- `runner.js:2` (rests on `fact:c90798328b471b56`)
+
+### Code can delete files when it is used: low severity, medium confidence (1)
+
+Next step: review manually.
+
+- `orphan.js:1`: `/etc/x` (rests on `fact:6f8704b8ffefc0bd`)
 
 [Back to the index](#index)
 

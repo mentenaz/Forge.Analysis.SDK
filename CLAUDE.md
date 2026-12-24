@@ -69,8 +69,10 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
 - **Findings** (decided by Francois, 24 Dec 2026: designed for the Restricted Mode dialog first, both grades kept). Types in the
   schema (`findings.rs`: closed `RuleId`, grades and titles fixed per rule); rules in `forge-analysis-research`. A finding always
   cites facts. Titles say what code *can* do; an empty list is never "safe". Test files are marked (`in_test`), never graded lower.
-  Untraced calls are counts, not findings. The brief carries one counted entry per rule (no target text) and its verdict does
-  **not** depend on findings. The design document puts the rules before the report; they read the built report instead, which
+  Untraced calls are counts, not findings. The brief carries one counted entry per rule (no target text) and (decided by Francois,
+  24 Dec 2026) its verdict is `review` for any **medium or high** finding; **low** ones are shown and counted and do not
+  change it (`runs_command_in_use`, `deletes_files_in_use`: effects off the install path, hundreds of places in a large
+  project). Network sends alone get no finding. The design document puts the rules before the report; they read the built report instead, which
   already has flows, scripts, lanes and dependencies.
   Next slice: install script fetches and runs something (needs command text interpreted). Later: advisory matching (OSV).
 - **Flows** (`flow.rs`): sources are network calls (fetch, https.get, XHR, WebSocket). Sinks are code arguments (eval, Function,
@@ -93,10 +95,10 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   per call and may need an index later.
 - A quadratic `Vec::contains` on nested function chains (`a=>a=>...`) was fixed in step 20. The slow test
   `long_chains_without_brackets` exercises 2 MiB chains.
-- `REPORT_SCHEMA` is 9. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
+- `REPORT_SCHEMA` is 10. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
   the JSON changes in a way a reader could meet (a new or renamed field, a new value of a written enum, a changed
   meaning; removals always). A change that only alters what the engine finds does not bump it. Goldens change with
-  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief.
+  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief. 10: new finding rules; `review` follows from medium and high findings.
 - **Quick scan** (`RunOptions.scope = Scope::Quick`, CLI `--quick`/`-q`): analyses every `package.json` (any depth), the
   files its install hooks run, and what those load (followed with `FileIndex`, same resolver as the linker). Other code
   is `NotAnalysedKind::OutOfScope`; non-code keeps its usual kind. Report and brief are always incomplete under quick

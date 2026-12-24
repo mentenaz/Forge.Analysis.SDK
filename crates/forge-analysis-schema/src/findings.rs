@@ -19,6 +19,8 @@ pub enum RuleId {
     AutomaticCommand,
     DependencyOutsideRegistry,
     CodeChosenAtRunTime,
+    RunsCommandInUse,
+    DeletesFilesInUse,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -57,6 +59,8 @@ impl RuleId {
             RuleId::AutomaticCommand => "A command can run without anyone asking",
             RuleId::DependencyOutsideRegistry => "A dependency can come from outside the package registry",
             RuleId::CodeChosenAtRunTime => "Code or a module can be chosen at run time",
+            RuleId::RunsCommandInUse => "Code can start a program when it is used",
+            RuleId::DeletesFilesInUse => "Code can delete files when it is used",
         }
     }
 
@@ -65,7 +69,7 @@ impl RuleId {
             RuleId::NetworkDataReachesCode | RuleId::NetworkDataReachesCommand | RuleId::CallsServerChosenCode => {
                 Category::Weakness
             }
-            RuleId::InstallTimeEffect => Category::Behavior,
+            RuleId::InstallTimeEffect | RuleId::RunsCommandInUse | RuleId::DeletesFilesInUse => Category::Behavior,
             RuleId::InstallScriptRuns | RuleId::AutomaticCommand | RuleId::DependencyOutsideRegistry => {
                 Category::SupplyChain
             }
@@ -79,18 +83,22 @@ impl RuleId {
             | RuleId::NetworkDataReachesCommand
             | RuleId::CallsServerChosenCode => Severity::High,
             RuleId::InstallTimeEffect | RuleId::AutomaticCommand => Severity::Medium,
-            RuleId::InstallScriptRuns | RuleId::DependencyOutsideRegistry | RuleId::CodeChosenAtRunTime => {
-                Severity::Low
-            }
+            RuleId::InstallScriptRuns
+            | RuleId::DependencyOutsideRegistry
+            | RuleId::CodeChosenAtRunTime
+            | RuleId::RunsCommandInUse
+            | RuleId::DeletesFilesInUse => Severity::Low,
         }
     }
 
     pub fn confidence(self) -> Confidence {
         match self {
             RuleId::CallsServerChosenCode => Confidence::Low,
-            RuleId::NetworkDataReachesCode | RuleId::NetworkDataReachesCommand | RuleId::InstallTimeEffect => {
-                Confidence::Medium
-            }
+            RuleId::NetworkDataReachesCode
+            | RuleId::NetworkDataReachesCommand
+            | RuleId::InstallTimeEffect
+            | RuleId::RunsCommandInUse
+            | RuleId::DeletesFilesInUse => Confidence::Medium,
             RuleId::InstallScriptRuns
             | RuleId::AutomaticCommand
             | RuleId::DependencyOutsideRegistry

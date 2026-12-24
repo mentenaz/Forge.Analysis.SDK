@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 9,
+    "schema": 10,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "286395761548dfa7a3ee02e6d3ca3534abb33f5af2b50ba052982489a296c0d9",
@@ -22,7 +22,7 @@
       "number": 2,
       "title": "Findings",
       "explanation": "What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.",
-      "count": 0,
+      "count": 2,
       "anchor": "findings"
     },
     {
@@ -187,7 +187,69 @@
     "mirrored_output": [],
     "unreached_functions": 2
   },
-  "findings": [],
+  "findings": [
+    {
+      "id": "finding:94966430a5edb554",
+      "rule": "runs_command_in_use",
+      "category": "behavior",
+      "severity": "low",
+      "confidence": "medium",
+      "title": "Code can start a program when it is used",
+      "at": {
+        "file": {
+          "text": "runner.js",
+          "truncated": false,
+          "original_len": 9,
+          "sha256": "e25b923dc83d9a7dbfa02c7b93d410952ee1754186715e41531fc4fc4911cd86"
+        },
+        "start_line": 2,
+        "end_line": 2,
+        "start_byte": 70,
+        "end_byte": 79
+      },
+      "detail": null,
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:c90798328b471b56"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:d5428534bc23405d",
+      "rule": "deletes_files_in_use",
+      "category": "behavior",
+      "severity": "low",
+      "confidence": "medium",
+      "title": "Code can delete files when it is used",
+      "at": {
+        "file": {
+          "text": "orphan.js",
+          "truncated": false,
+          "original_len": 9,
+          "sha256": "f49d9a63ab18a5a0d60d5567d059c25ed341da7dde86b3490b15b7480f0341d2"
+        },
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte": 0,
+        "end_byte": 34
+      },
+      "detail": {
+        "text": "/etc/x",
+        "truncated": false,
+        "original_len": 6,
+        "sha256": "4074fa014f8d9a3ad45467ee52b8f1ed343ee1f5edc7309d8d0b2e153c48aca6"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:6f8704b8ffefc0bd"
+      ],
+      "references": [],
+      "next": "review_manually"
+    }
+  ],
   "entry_points": {
     "basis": "declared",
     "runtime": [

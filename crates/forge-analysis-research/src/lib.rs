@@ -98,8 +98,22 @@ pub fn findings(report: &Report) -> Vec<Finding> {
         if !acts {
             continue;
         }
-        for i in g.items.iter().filter(|i| i.place.lanes.contains(&Lane::Install)) {
-            add(RuleId::InstallTimeEffect, &i.at, i.detail.as_ref(), vec![i.id.clone()]);
+        // Outside the install path only two of these are worth a line of their own: the others
+        // (network, writes, loading) are what ordinary programs are made of.
+        let in_use = match g.effect {
+            Effect::ProcessSpawn => Some(RuleId::RunsCommandInUse),
+            Effect::FsDelete => Some(RuleId::DeletesFilesInUse),
+            _ => None,
+        };
+        for i in &g.items {
+            let rule = if i.place.lanes.contains(&Lane::Install) {
+                Some(RuleId::InstallTimeEffect)
+            } else {
+                in_use
+            };
+            if let Some(rule) = rule {
+                add(rule, &i.at, i.detail.as_ref(), vec![i.id.clone()]);
+            }
         }
     }
 

@@ -32,8 +32,10 @@ use std::time::{Duration, Instant};
 /// 7: the brief gains `untraced` and the reasons `no_code_read` and `entry_point_missing`.
 /// 8: `functions.untraced_by_callee[].sites` is removed (a copy of each function's `untraced_calls`) and
 /// replaced by `functions` and `files` counts. 9: the report gains `findings` (a new section, so the
-/// later sections are renumbered) and the brief gains `findings`.
-pub const REPORT_SCHEMA: u32 = 9;
+/// later sections are renumbered) and the brief gains `findings`. 10: new finding rules
+/// (`runs_command_in_use`, `deletes_files_in_use`), and `review` also follows from any medium or high
+/// finding.
+pub const REPORT_SCHEMA: u32 = 10;
 
 /// Lets another thread stop a run. The run looks at it between files, so one very large file is
 /// bounded by the size limits, not by this flag.

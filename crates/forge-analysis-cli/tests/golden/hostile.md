@@ -1,7 +1,7 @@
 # Forge analysis report
 
 - Engine: `forge-analysis 0.0.1`
-- Schema: 9
+- Schema: 10
 - Mode: static only (no code was run)
 - Scope: full (every file we can read as code)
 - Snapshot: `9ce6978007195f638eeee5bbb73f818d77aa1370dbd1aa0b2d698984b2b370ce`
@@ -13,7 +13,7 @@
 ## Index
 
 1. [Overview](#overview) — What was analysed, whether the picture is complete, and one count for everything we could not see.
-2. [Findings](#findings) (2) — What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
+2. [Findings](#findings) (4) — What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.
 3. [Entry points](#entry-points) (1) — What runs first: runtime and install entry files, and declared entries that do not match any analysed file.
 4. [Execution timeline](#execution-timeline) (1) — When code runs: which functions run immediately, later, repeatedly, on events, at exit or at install, and every timer.
 5. [Effects](#effects) (4) — What the code does to the outside world: files, network, processes, environment and loading of code, each with its location.
@@ -70,6 +70,18 @@ Next step: review manually.
 Next step: review manually.
 
 - `index.js:2`: ``require("`</details>\n# pwned")`` (rests on `fact:30b3e36a93fa7104`)
+
+### Code can start a program when it is used: low severity, medium confidence (1)
+
+Next step: review manually.
+
+- `[x](y).js:1`: `x` (rests on `fact:0dc788cce5405910`)
+
+### Code can delete files when it is used: low severity, medium confidence (1)
+
+Next step: review manually.
+
+- ````a`b``c```d.js:1````: `x` (rests on `fact:25fa64491e4b7574`)
 
 [Back to the index](#index)
 

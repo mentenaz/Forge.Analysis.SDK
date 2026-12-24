@@ -30,7 +30,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 
 ```json
 {
-  "report_schema": 9,
+  "report_schema": 10,
   "snapshot_sha256": "<64 hex characters>",
   "verdict": "review",
   "scope": "full",
@@ -54,7 +54,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 | `not_examined` | Files that were not read as code (documents, images, binaries, archives, build files not read yet, and in a quick scan every code file left out). It includes skipped items past the record limit, which the report counts but does not name. Always present, even when zero. |
 | `files_analysed` | Code files that were read. |
 | `untraced` | Places where static analysis cannot say what happens (a computed `require`, a call whose target is unknown). Always present, even when zero. **It does not change the verdict**: almost every real project has some, and every one is listed in the report. Read it as a size: 3 and 300,000 are different projects. |
-| `findings` | What fixed rules concluded, one entry per rule that matched, most severe first. Always present, possibly empty. **It does not change the verdict.** See below. |
+| `findings` | What fixed rules concluded, one entry per rule that matched, most severe first. Always present, possibly empty. A `medium` or `high` entry gives `review`; `low` ones do not change the verdict. See below. |
 
 ## Findings
 
@@ -76,6 +76,8 @@ text from the analysed code; the report has each finding with its place and the 
 | `automatic_command` | A command can run without anyone asking. | `medium` | `high` |
 | `dependency_outside_registry` | A dependency can come from outside the package registry. | `low` | `high` |
 | `code_chosen_at_run_time` | Code or a module can be chosen at run time. | `low` | `high` |
+| `runs_command_in_use` | Code can start a program when it is used, not only at install. | `low` | `medium` |
+| `deletes_files_in_use` | Code can delete files when it is used, not only at install. | `low` | `medium` |
 
 **An empty list means only that these rules matched nothing.** A program that shows findings must never present an empty
 list as safe. A quick scan reads less, so its list can be shorter than a full scan's; its verdict already says it is
@@ -83,7 +85,8 @@ incomplete. A program that does not know a `rule` must show it generically and n
 
 ## The verdict
 
-- `review`: something on the review list was found. Look at the report before running the code. This wins over
+- `review`: something on the review list was found (a reason marked yes below, or a `medium` or `high` finding). Look
+  at the report before running the code. This wins over
   `incomplete`, and `complete` is still reported alongside it.
 - `incomplete`: nothing on the review list was found, but part of what should have been read was not (see the
   reasons). **Not a clean result.**

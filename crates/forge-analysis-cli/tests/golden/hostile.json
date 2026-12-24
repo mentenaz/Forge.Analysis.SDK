@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 9,
+    "schema": 10,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "9ce6978007195f638eeee5bbb73f818d77aa1370dbd1aa0b2d698984b2b370ce",
@@ -22,7 +22,7 @@
       "number": 2,
       "title": "Findings",
       "explanation": "What fixed rules conclude from the facts, most severe first. Each says what the code can do and cites its facts. No findings means only that these rules matched nothing.",
-      "count": 2,
+      "count": 4,
       "anchor": "findings"
     },
     {
@@ -250,6 +250,72 @@
       "in_test": false,
       "support": [
         "fact:30b3e36a93fa7104"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:dcedddba0197986d",
+      "rule": "runs_command_in_use",
+      "category": "behavior",
+      "severity": "low",
+      "confidence": "medium",
+      "title": "Code can start a program when it is used",
+      "at": {
+        "file": {
+          "text": "[x](y).js",
+          "truncated": false,
+          "original_len": 9,
+          "sha256": "be48d96675d2d8896bca24d1f4c9d4d6ac0c50667e5dec6b1c01c5ab416667ba"
+        },
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte": 0,
+        "end_byte": 34
+      },
+      "detail": {
+        "text": "x",
+        "truncated": false,
+        "original_len": 1,
+        "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:0dc788cce5405910"
+      ],
+      "references": [],
+      "next": "review_manually"
+    },
+    {
+      "id": "finding:d0cfe0bcab0186df",
+      "rule": "deletes_files_in_use",
+      "category": "behavior",
+      "severity": "low",
+      "confidence": "medium",
+      "title": "Code can delete files when it is used",
+      "at": {
+        "file": {
+          "text": "a`b``c```d.js",
+          "truncated": false,
+          "original_len": 13,
+          "sha256": "31f1bb2a88d1bc88170d9c8a1bfec386224ee22af974f34a9b06732e0ce4c05c"
+        },
+        "start_line": 1,
+        "end_line": 1,
+        "start_byte": 0,
+        "end_byte": 25
+      },
+      "detail": {
+        "text": "x",
+        "truncated": false,
+        "original_len": 1,
+        "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+      },
+      "from": null,
+      "in_test": false,
+      "support": [
+        "fact:25fa64491e4b7574"
       ],
       "references": [],
       "next": "review_manually"

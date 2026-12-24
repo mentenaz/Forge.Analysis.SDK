@@ -91,7 +91,7 @@ pub struct Brief {
     /// is unknown). Always shown, even when zero. It does not change the verdict: almost every real
     /// project has some, and each one is listed in the report.
     pub untraced: u32,
-    /// One entry for each rule that matched, most severe first. It does not change the verdict.
+    /// One entry for each rule that matched, most severe first. A medium or high one gives `review`.
     /// Empty means only that the rules matched nothing.
     pub findings: Vec<BriefFinding>,
 }
@@ -230,7 +230,10 @@ pub fn brief(report: &Report) -> Brief {
     // that run by themselves were looked at.
     let complete = !quick && stopped == 0 && skipped == 0 && unparsed == 0 && auto_run == 0 && archives == 0
         && entry_missing == 0 && !no_code;
-    let review = flows > 0 || install_scripts > 0 || install_effects > 0 || automatic_commands > 0;
+    // Low findings are shown and counted but do not ask for a review: nearly every program that does
+    // anything would, and the word would stop meaning something.
+    let serious = report.findings.iter().any(|f| f.severity >= Severity::Medium);
+    let review = serious || flows > 0 || install_scripts > 0 || install_effects > 0 || automatic_commands > 0;
     let verdict = if review {
         Verdict::Review
     } else if !complete {
@@ -345,6 +348,19 @@ require(m);
         );
         assert_eq!(b.verdict, Verdict::NothingFound);
         assert_eq!(b.not_examined, 2);
+    }
+
+    #[test]
+    fn starting_a_program_or_deleting_files_in_use_is_shown_but_does_not_ask_for_a_review() {
+        let src = "const cp = require('child_process');\nconst fs = require('fs');\n\
+                   exports.go = () => { cp.execSync('make'); fs.unlinkSync('a'); };\n";
+        let b = run(vec![file("index.js", src)], &RunOptions::default());
+        let rules: Vec<_> = b.findings.iter().map(|f| (f.rule, f.severity)).collect();
+        assert_eq!(
+            rules,
+            vec![(RuleId::RunsCommandInUse, Severity::Low), (RuleId::DeletesFilesInUse, Severity::Low)]
+        );
+        assert_eq!(b.verdict, Verdict::NothingFound);
     }
 
     #[test]
