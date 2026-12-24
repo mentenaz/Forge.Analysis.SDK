@@ -336,7 +336,7 @@ impl Tracer<'_, '_> {
         }
     }
 
-    fn from_sending_package(&self, e: &Expression<'_>) -> bool {
+    fn uses_sending_package(&self, e: &Expression<'_>) -> bool {
         let mut e = e.without_parentheses();
         loop {
             match e {
@@ -353,7 +353,7 @@ impl Tracer<'_, '_> {
     }
 
     fn sends(&self, call: &CallExpression<'_>) -> bool {
-        if self.requests.contains(&key(call.span)) || self.from_sending_package(&call.callee) {
+        if self.requests.contains(&key(call.span)) || self.uses_sending_package(&call.callee) {
             return true;
         }
         matches!(call.callee.without_parentheses(), Expression::StaticMemberExpression(m)

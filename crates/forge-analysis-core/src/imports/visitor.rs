@@ -899,10 +899,10 @@ impl<'s> Matcher<'s> {
             // A plain name, or a member of a name that is bound, is matched the ordinary way.
             Expression::Identifier(_) => return false,
             Expression::StaticMemberExpression(m) => {
-                if root_ident(&m.object).is_some_and(|id| self.import_binding(id).is_some()) {
-                    if !matches!(m.object, Expression::StaticMemberExpression(_)) {
-                        return false;
-                    }
+                if root_ident(&m.object).is_some_and(|id| self.import_binding(id).is_some())
+                    && !matches!(m.object, Expression::StaticMemberExpression(_))
+                {
+                    return false;
                 }
                 if matches!(&m.object, Expression::CallExpression(c) if self.ctx.classify_call(c).is_some()) {
                     return false;
