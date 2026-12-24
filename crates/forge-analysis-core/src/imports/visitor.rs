@@ -39,7 +39,7 @@ fn key(sp: OxcSpan) -> (u32, u32) {
 
 /// The catalog entry for a global we match: code loaders (`eval`, `Function`), network
 /// globals (`fetch`, `WebSocket`, `XMLHttpRequest`) and timers (`setTimeout`, ...).
-fn tracked<'c>(cat: &'c Catalog, name: &str) -> Option<&'c Entry> {
+pub(super) fn tracked<'c>(cat: &'c Catalog, name: &str) -> Option<&'c Entry> {
     cat.find_global(name)
         .filter(|e| matches!(e.category, Effect::CodeLoad | Effect::NetOut | Effect::Timer))
 }
@@ -150,6 +150,7 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
 
     let mut collector = Collector { ctx, catalog };
     collector.visit_program(&ret.program);
+    super::reach::follow(&mut collector.ctx, catalog, &ret.program);
 
     let handles = handles::analyze_handles(&ret.program, sem.semantic.scoping());
     let mut matcher = Matcher { ctx: collector.ctx, catalog, sites: BTreeMap::new(), handles };
@@ -209,7 +210,7 @@ fn root_ident<'x, 'a>(mut e: &'x Expression<'a>) -> Option<&'x IdentifierReferen
 }
 
 /// Sees through `(f)` and `(0, f)`, which call `f` just the same.
-fn unwrap_callee<'x, 'a>(mut e: &'x Expression<'a>) -> &'x Expression<'a> {
+pub(super) fn unwrap_callee<'x, 'a>(mut e: &'x Expression<'a>) -> &'x Expression<'a> {
     loop {
         match e {
             Expression::ParenthesizedExpression(p) => e = &p.expression,
@@ -224,16 +225,20 @@ fn unwrap_callee<'x, 'a>(mut e: &'x Expression<'a>) -> &'x Expression<'a> {
 
 impl Ctx<'_> {
     /// The binding an identifier refers to, per Oxc's scope analysis.
-    fn resolve_binding(&self, id: &IdentifierReference<'_>) -> Option<Binding> {
+    pub(super) fn resolve_binding(&self, id: &IdentifierReference<'_>) -> Option<Binding> {
         let scoping = self.scoping?;
         let rid = id.reference_id.get()?;
         let sym = scoping.get_reference(rid).symbol_id()?;
-        self.table.lookup_by_decl(scoping.symbol_span(sym).start).cloned()
+        let decl = scoping.symbol_span(sym).start;
+        self.table.lookup_by_decl(decl).cloned().or_else(|| {
+            let (kind, module) = self.reach.names.get(&decl)?.clone();
+            Some(Binding { local: self.text(id.span).to_string(), module, kind, decl_start: decl })
+        })
     }
 
     /// True if this name is not declared anywhere in the file (so it is the real global).
     /// With no scope information we cannot tell; treat it as the real thing, not hide it.
-    fn is_global_ref(&self, id: &IdentifierReference<'_>) -> bool {
+    pub(super) fn is_global_ref(&self, id: &IdentifierReference<'_>) -> bool {
         match (self.scoping, id.reference_id.get()) {
             (Some(s), Some(rid)) => s.get_reference(rid).symbol_id().is_none(),
             _ => true,
@@ -842,12 +847,43 @@ impl<'s> Matcher<'s> {
         self.ctx.setters.contains(&scoping.symbol_span(sym).start)
     }
 
+    /// A call whose target is a module or a member of one only by way of where it travelled:
+    /// `o.run()`, `get().exec()`, `list[0]()`. Returns true if it was dealt with.
+    fn travelled_call(&mut self, call: &CallExpression<'_>) -> bool {
+        let callee = unwrap_callee(&call.callee);
+        match callee {
+            // A plain name, or a member of a name that is bound, is matched the ordinary way.
+            Expression::Identifier(_) => return false,
+            Expression::StaticMemberExpression(m) => {
+                if root_ident(&m.object).is_some_and(|id| self.import_binding(id).is_some()) {
+                    if !matches!(m.object, Expression::StaticMemberExpression(_)) {
+                        return false;
+                    }
+                }
+                if matches!(&m.object, Expression::CallExpression(c) if self.ctx.classify_call(c).is_some()) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+        match self.ctx.value_of(self.catalog, callee) {
+            Some((BindingKind::Named { imported }, module)) if !is_local_spec(&module) => {
+                self.resolve(call, &module, &imported);
+                true
+            }
+            _ => false,
+        }
+    }
+
     fn match_call(&mut self, call: &CallExpression<'_>) {
         if let Expression::Identifier(id) = unwrap_callee(&call.callee) {
             if self.is_state_setter(id) {
                 self.emit_known(call.span, call.callee.span());
                 return;
             }
+        }
+        if self.travelled_call(call) {
+            return;
         }
         match unwrap_callee(&call.callee) {
             Expression::Identifier(id) => match self.import_binding(id) {
@@ -997,6 +1033,12 @@ impl<'s> Matcher<'s> {
 
     /// A catalogued name used as a value: `run(eval)`, `setup(exec)`.
     fn indirect_ident(&mut self, it: &IdentifierReference<'_>) {
+        // Being assigned to is not being used.
+        if let (Some(s), Some(rid)) = (self.ctx.scoping, it.reference_id.get()) {
+            if !s.get_reference(rid).is_read() {
+                return;
+            }
+        }
         let cat = self.catalog;
         let hit = match self.import_binding(it) {
             Some(b) => match &b.kind {
@@ -1031,6 +1073,11 @@ impl<'a> Visit<'a> for Matcher<'_> {
             }
             Some(false) => self.flag(it, UnresolvedReason::AmbiguousBinding),
             None => {}
+        }
+        if self.require_scope(it) != Some(true) && !self.ctx.handled.contains(&it.span.start) {
+            if let Some((outcome, sp)) = self.ctx.loaded(it) {
+                self.ctx.emit_require(&outcome, sp);
+            }
         }
         self.match_call(it);
         walk::walk_call_expression(self, it);
@@ -1583,9 +1630,11 @@ function D(setB) { setB(1); } function E() { const [a, setC] = other(); setC(1);
     }
 
     #[test]
-    fn a_reassigned_alias_is_not_trusted() {
+    fn a_reassigned_alias_says_both_what_it_may_do_and_that_it_changes() {
+        // Nothing is ordered here, so `r("x")` may still be `readFile`. Saying nothing let a later
+        // `r = null` hide a call that had already happened.
         let f = run("a.js", r#"const fs = require("fs"); let r = fs.readFile; r = other; r("x");"#);
-        assert!(effect(&f).is_none());
+        assert_eq!(effect(&f), Some((Effect::FsRead, Some("x".into()))));
         assert_eq!(reasons(&f), vec![UnresolvedReason::AmbiguousBinding]);
     }
 

@@ -17,6 +17,7 @@ use oxc_semantic::Scoping;
 use std::collections::BTreeSet;
 mod flow;
 mod handles;
+mod reach;
 mod visitor;
 pub use flow::FlowHit;
 pub use visitor::{analyze_file, analyze_file_full, max_bracket_depth, Analysis, MAX_BRACKET_DEPTH};
@@ -64,7 +65,10 @@ pub struct Binding {
 #[derive(Debug, Clone, Default)]
 pub struct ImportTable {
     bindings: Vec<Binding>,
+    /// Names bound more than once, so a lookup by name alone cannot choose.
     ambiguous: BTreeSet<String>,
+    /// Declarations bound to two different things.
+    ambiguous_decls: BTreeSet<u32>,
 }
 
 impl ImportTable {
@@ -80,23 +84,32 @@ impl ImportTable {
         self.bindings.iter().find(|b| b.local == local)
     }
 
-    /// The binding declared at this byte offset, unless its name is ambiguous.
+    /// The binding declared at this byte offset, unless it was bound to two different things. A
+    /// same name declared elsewhere in the file is another declaration and does not count.
     pub fn lookup_by_decl(&self, decl_start: u32) -> Option<&Binding> {
-        let b = self.bindings.iter().find(|b| b.decl_start == decl_start)?;
-        if self.ambiguous.contains(&b.local) {
-            None
-        } else {
-            Some(b)
+        if self.ambiguous_decls.contains(&decl_start) {
+            return None;
         }
+        self.bindings.iter().find(|b| b.decl_start == decl_start)
     }
 
-    fn add(&mut self, b: Binding) -> bool {
+    /// False if this makes something ambiguous. `by_decl`: offsets are real declarations (scope
+    /// analysis ran), so only the same declaration can conflict.
+    fn add(&mut self, b: Binding, by_decl: bool) -> bool {
+        let mut fine = true;
+        if let Some(x) = self.bindings.iter().find(|x| x.decl_start == b.decl_start) {
+            if x.module == b.module && x.kind == b.kind {
+                return true;
+            }
+            self.ambiguous_decls.insert(b.decl_start);
+            fine = false;
+        }
         if self.bindings.iter().any(|x| x.local == b.local) {
-            self.ambiguous.insert(b.local);
-            return false;
+            self.ambiguous.insert(b.local.clone());
+            fine &= by_decl;
         }
         self.bindings.push(b);
-        true
+        fine
     }
 }
 
@@ -188,6 +201,8 @@ struct Ctx<'s> {
     /// Declaration offsets of names that hold React's state setter or dispatcher
     /// (`const [x, setX] = useState()`): calling one only updates React's own state.
     setters: BTreeSet<u32>,
+    /// Where loaded modules travel within the file.
+    reach: reach::Reach,
 }
 
 impl<'s> Ctx<'s> {
@@ -202,6 +217,7 @@ impl<'s> Ctx<'s> {
             scoping: None,
             consumed: BTreeSet::new(),
             setters: BTreeSet::new(),
+            reach: Default::default(),
         }
     }
 
@@ -303,13 +319,15 @@ impl<'s> Ctx<'s> {
             self.unresolved(sp, UnresolvedReason::AmbiguousBinding, &local);
             return;
         }
+        // Two `var` declarations of one name are one symbol, and share its declaration offset.
+        let symbol = self.scoping.zip(decl.symbol_id.get()).map(|(s, id)| s.symbol_span(id).start);
         let b = Binding {
             local: local.clone(),
             module: module.to_string(),
             kind,
-            decl_start: decl.span.start,
+            decl_start: symbol.unwrap_or(decl.span.start),
         };
-        if !self.table.add(b) {
+        if !self.table.add(b, symbol.is_some()) {
             self.unresolved(sp, UnresolvedReason::AmbiguousBinding, &local);
         }
     }

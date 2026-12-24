@@ -19,6 +19,10 @@ Cases 1 to 5, run with `cargo test -p forge-analysis --test cases -- --nocapture
 | 4 | `use_env_send` | **C** | `nothing_found` | D, `incomplete` (not run at install, so not read) |
 | 5 | `base64_function` | A (low) | **`nothing_found`** | D, `incomplete` |
 
+Gap 2 (a module reached indirectly was forgotten) is fixed for one file; its cases are in
+`crates/forge-analysis/tests/modules.rs`. Gap 1 (running a command, deleting or sending when a package is used raises
+nothing) and gap 3 (the verdict ignores findings) are open.
+
 Case 5 shows a gap in the scale: an A can still come with `nothing_found`, because the verdict does not depend on findings.
 
 ## Safety rules

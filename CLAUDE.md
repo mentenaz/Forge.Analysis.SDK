@@ -53,6 +53,11 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
 
 ## Analysis facts worth knowing
 
+- **Where a module travels** (`imports/reach.rs`): followed within one file through a `require` alias, `createRequire`,
+  `module.require` and the like, parameters, returns, object keys and array items, `await import()`/`.then`, `.bind` and later
+  assignment. It means "may hold", with no ordering; a name that can hold two modules keeps the one that can do more. A
+  reassigned name records its effect **and** `ambiguous_binding`. Not followed: across files (`module.exports = require(..)`),
+  assignment to a property (`o.c = require(..)`), class fields, `process.binding`. Cases: `crates/forge-analysis/tests/modules.rs`.
 - **Reading order** (`ReadOrder` in intake, `named_by` in `run.rs`): the size and count limits make order matter. Read first:
   `package.json`, files that run by themselves, and everything install hooks load (followed). Then declared entry points, then
   source, then built output (`out`, `dist`, `coverage`, `.next`, `.nuxt`; **not** `build`, which is often source), then the rest.
