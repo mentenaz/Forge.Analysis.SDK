@@ -1,0 +1,7 @@
+{
+  "name": "case-install-env-send",
+  "version": "1.0.0",
+  "scripts": {
+    "postinstall": "node report.js"
+  }
+}

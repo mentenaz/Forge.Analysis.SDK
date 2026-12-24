@@ -1,0 +1,7 @@
+pattern = "install hook sends a secret out"
+file = "report.js"
+line = 4
+# Runs at install or when a folder is opened: the brief must show it.
+automatic = true
+# What the engine does today. The test fails if it gets worse.
+grade = "A"
