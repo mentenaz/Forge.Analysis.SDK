@@ -239,6 +239,12 @@ impl<'s> Ctx<'s> {
         self.unresolved(OxcSpan::new(0, end), UnresolvedReason::TooDeeplyNested, "");
     }
 
+    /// A check of where values travel gave up on this file, so what it lists may be short.
+    fn check_not_finished(&mut self) {
+        let end = u32::try_from(self.src.len()).unwrap_or(u32::MAX);
+        self.unresolved(OxcSpan::new(0, end), UnresolvedReason::CheckNotFinished, "");
+    }
+
     fn finish(self) -> FileImports {
         FileImports {
             table: self.table,

@@ -37,8 +37,10 @@ use oxc_ast::ast::{
     VariableDeclarator,
 };
 use oxc_ast_visit::{walk, Visit};
+use oxc_ast::AstKind;
 use oxc_semantic::{Scoping, ScopeFlags, SymbolId};
 use oxc_span::Span;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
 /// What the matcher knows about one call or `new` expression.
@@ -96,43 +98,113 @@ type Tainted = BTreeMap<SymbolId, Taint>;
 type FnParams = BTreeMap<SymbolId, Vec<SymbolId>>;
 
 /// Hard stop for the propagation loop. It always terminates (the tainted set only grows and
-/// is bounded by the number of symbols); this just bounds the work on adversarial input.
+/// is bounded by the number of symbols); this just bounds the work on adversarial input. A check
+/// that stops here says so (`Flows::finished`).
 const MAX_ROUNDS: usize = 64;
+
+/// How many steps (syntax nodes looked at, values classified) one pass may take: a floor for small
+/// files plus a share for each byte. A backstop against a file shaped to make the check cost far
+/// more than its size; ordinary code stays well under it.
+const BASE_STEPS: u64 = 10_000_000;
+const STEPS_PER_BYTE: u64 = 40;
+
+/// What the check found, and whether it got to the end.
+pub struct Flows {
+    pub hits: Vec<FlowHit>,
+    /// False when the check gave up (the step or round limit), so flows may be missing.
+    pub finished: bool,
+}
+
+/// What has already been worked out, so that a long chain is not walked again from every link, and
+/// how much work is left.
+///
+/// Answers are kept for one round only. Within a round the tainted set can grow, so a kept answer
+/// may be too low, never too high; the loop runs until a round changes nothing, and in that round
+/// every answer is worked out against the final set.
+struct Memo {
+    kinds: RefCell<BTreeMap<(u32, u32), Option<Taint>>>,
+    /// Keyed by the call and by whether only returned values count there.
+    mentions: RefCell<BTreeMap<(u32, u32, bool), Option<Span>>>,
+    steps: Cell<u64>,
+    limit: u64,
+}
+
+impl Memo {
+    fn new(limit: u64) -> Self {
+        Memo { kinds: Default::default(), mentions: Default::default(), steps: Cell::new(0), limit }
+    }
+
+    /// Counts one step. False once the limit is passed.
+    fn step(&self) -> bool {
+        let n = self.steps.get().saturating_add(1);
+        self.steps.set(n);
+        n <= self.limit
+    }
+
+    fn spent(&self) -> bool {
+        self.steps.get() > self.limit
+    }
+
+    fn forget(&self) {
+        self.kinds.borrow_mut().clear();
+        self.mentions.borrow_mut().clear();
+    }
+}
 
 pub fn find_flows(
     program: &oxc_ast::ast::Program<'_>,
     scoping: &Scoping,
     sites: &Sites,
-) -> Vec<FlowHit> {
+) -> Flows {
+    let limit = BASE_STEPS.saturating_add(u64::from(program.span.end).saturating_mul(STEPS_PER_BYTE));
+    find_flows_within(program, scoping, sites, limit)
+}
+
+fn find_flows_within(
+    program: &oxc_ast::ast::Program<'_>,
+    scoping: &Scoping,
+    sites: &Sites,
+    limit: u64,
+) -> Flows {
     // No sources means no flows (a call on network data needs a source too): skip all the work.
     if !sites.values().any(|s| s.source) {
-        return Vec::new();
+        return Flows { hits: Vec::new(), finished: true };
     }
 
     let mut collect = FnCollector { params: FnParams::new() };
     collect.visit_program(program);
     let fn_params = collect.params;
 
+    let memo = Memo::new(limit);
     let mut tainted = Tainted::new();
+    let mut settled = false;
     for _ in 0..MAX_ROUNDS {
+        memo.forget();
         let mut p = Propagate {
             scoping,
             sites,
             fn_params: &fn_params,
             tainted: std::mem::take(&mut tainted),
             changed: false,
+            memo: &memo,
         };
         p.visit_program(program);
         tainted = p.tainted;
+        if memo.spent() {
+            break;
+        }
         if !p.changed {
+            settled = true;
             break;
         }
     }
 
-    let mut finder = SinkFinder { scoping, sites, tainted: &tainted, hits: Vec::new() };
+    // Its own allowance: what was found to be tainted is still looked for when the loop gave up.
+    let last = Memo::new(limit);
+    let mut finder = SinkFinder { scoping, sites, tainted: &tainted, hits: Vec::new(), memo: &last };
     finder.visit_program(program);
     finder.hits.sort_by_key(|h| (h.sink.start, h.sink.end, h.callee));
-    finder.hits
+    Flows { hits: finder.hits, finished: settled && !last.spent() }
 }
 
 // ---- helpers ----
@@ -246,6 +318,7 @@ struct Mentions<'m> {
     scoping: &'m Scoping,
     sites: &'m Sites,
     tainted: &'m Tainted,
+    memo: &'m Memo,
     found: Option<Span>,
     /// The next function expression met is called on the spot, so its body counts.
     run_now: bool,
@@ -254,6 +327,10 @@ struct Mentions<'m> {
 }
 
 impl<'a> Visit<'a> for Mentions<'_> {
+    fn enter_node(&mut self, _kind: AstKind<'a>) {
+        self.memo.step();
+    }
+
     // A function value is network data only through what it RETURNS: `const load = () => fetch(u)` is, so
     // `eval(await load())` is a flow; `const get = e => { new XMLHttpRequest().send() }` is not, because
     // nothing it does inside is handed back. A function called on the spot counts in full.
@@ -309,6 +386,24 @@ impl<'a> Visit<'a> for Mentions<'_> {
     }
 
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        if self.found.is_some() || self.memo.spent() {
+            return;
+        }
+        if self.sites.get(&key(it.span)).is_some_and(|s| s.source) {
+            self.found = Some(it.span);
+            return;
+        }
+        // Nothing has been found so far, so what this call gives does not depend on the way here.
+        let at = (it.span.start, it.span.end, self.returns_only);
+        if let Some(known) = self.memo.mentions.borrow().get(&at) {
+            self.found = *known;
+            return;
+        }
+        self.walk_call(it);
+        self.memo.mentions.borrow_mut().insert(at, self.found);
+    }
+
+    fn visit_new_expression(&mut self, it: &NewExpression<'a>) {
         if self.found.is_some() {
             return;
         }
@@ -316,6 +411,12 @@ impl<'a> Visit<'a> for Mentions<'_> {
             self.found = Some(it.span);
             return;
         }
+        walk::walk_new_expression(self, it);
+    }
+}
+
+impl Mentions<'_> {
+    fn walk_call<'a>(&mut self, it: &CallExpression<'a>) {
         // A function expression that is the callee runs now, so what its body fetches is the value.
         let now = matches!(
             it.callee.without_parentheses(),
@@ -334,26 +435,16 @@ impl<'a> Visit<'a> for Mentions<'_> {
             walk::walk_call_expression(self, it);
         }
     }
-
-    fn visit_new_expression(&mut self, it: &NewExpression<'a>) {
-        if self.found.is_some() {
-            return;
-        }
-        if self.sites.get(&key(it.span)).is_some_and(|s| s.source) {
-            self.found = Some(it.span);
-            return;
-        }
-        walk::walk_new_expression(self, it);
-    }
 }
 
 fn origin_of_expr(
     scoping: &Scoping,
     sites: &Sites,
     tainted: &Tainted,
+    memo: &Memo,
     e: &Expression<'_>,
 ) -> Option<Span> {
-    let mut m = Mentions { scoping, sites, tainted, found: None, run_now: false, returns_only: false };
+    let mut m = Mentions { scoping, sites, tainted, memo, found: None, run_now: false, returns_only: false };
     m.visit_expression(e);
     m.found
 }
@@ -362,9 +453,10 @@ fn origin_of_arg(
     scoping: &Scoping,
     sites: &Sites,
     tainted: &Tainted,
+    memo: &Memo,
     a: &Argument<'_>,
 ) -> Option<Span> {
-    let mut m = Mentions { scoping, sites, tainted, found: None, run_now: false, returns_only: false };
+    let mut m = Mentions { scoping, sites, tainted, memo, found: None, run_now: false, returns_only: false };
     m.visit_argument(a);
     m.found
 }
@@ -450,10 +542,10 @@ fn collect_returns<'x, 'a>(stmts: &'x [Statement<'a>], out: &mut Vec<&'x Express
 
 /// What the function literal `f` hands back, as a taint: `Maker` when it hands back a `Handle`, `Data` when it
 /// hands back anything else tainted.
-fn literal_returns(scoping: &Scoping, sites: &Sites, tainted: &Tainted, f: &Expression<'_>) -> Option<Taint> {
+fn literal_returns(scoping: &Scoping, sites: &Sites, tainted: &Tainted, memo: &Memo, f: &Expression<'_>) -> Option<Taint> {
     let mut best: Option<Taint> = None;
     for r in returned(f)? {
-        if let Some(t) = classify(scoping, sites, tainted, r) {
+        if let Some(t) = classify(scoping, sites, tainted, memo, r) {
             let k = if t.kind >= Kind::Maker { Kind::Maker } else { Kind::Data };
             if best.map_or(true, |b| k > b.kind) {
                 best = Some(Taint { origin: t.origin, kind: k, ty: t.ty });
@@ -485,8 +577,29 @@ fn is_sink(sites: &Sites, at: Span) -> bool {
 /// identity (a source call, a name, `await`, a cast) keep its kind; a call on a `Handle` that is not the
 /// platform's own API gives `Code`; running network data as code gives `Code`; everything else that mentions
 /// network data is `Data`.
-fn classify(scoping: &Scoping, sites: &Sites, tainted: &Tainted, e: &Expression<'_>) -> Option<Taint> {
+fn classify(scoping: &Scoping, sites: &Sites, tainted: &Tainted, memo: &Memo, e: &Expression<'_>) -> Option<Taint> {
     let e = strip(e);
+    if !memo.step() {
+        return None;
+    }
+    // Calls and function literals are the forms that look further down, so their answers are kept.
+    let at = match e {
+        Expression::CallExpression(c) => Some(key(c.span)),
+        Expression::ArrowFunctionExpression(f) => Some(key(f.span)),
+        Expression::FunctionExpression(f) => Some(key(f.span)),
+        _ => None,
+    };
+    if let Some(known) = at.and_then(|at| memo.kinds.borrow().get(&at).copied()) {
+        return known;
+    }
+    let found = classify_new(scoping, sites, tainted, memo, e);
+    if let Some(at) = at {
+        memo.kinds.borrow_mut().insert(at, found);
+    }
+    found
+}
+
+fn classify_new(scoping: &Scoping, sites: &Sites, tainted: &Tainted, memo: &Memo, e: &Expression<'_>) -> Option<Taint> {
     match e {
         Expression::Identifier(id) => symbol_of(scoping, id).and_then(|s| tainted.get(&s).copied()),
         Expression::NewExpression(n) if is_source(sites, n.span) => Some(handle_at(sites, n.span)),
@@ -494,17 +607,17 @@ fn classify(scoping: &Scoping, sites: &Sites, tainted: &Tainted, e: &Expression<
         Expression::NewExpression(n) if is_sink(sites, n.span) => n
             .arguments
             .iter()
-            .find_map(|a| origin_of_arg(scoping, sites, tainted, a))
+            .find_map(|a| origin_of_arg(scoping, sites, tainted, memo, a))
             .map(|origin| plain(origin, Kind::Code)),
         Expression::CallExpression(c) => {
             if is_sink(sites, c.span) {
-                if let Some(origin) = c.arguments.iter().find_map(|a| origin_of_arg(scoping, sites, tainted, a)) {
+                if let Some(origin) = c.arguments.iter().find_map(|a| origin_of_arg(scoping, sites, tainted, memo, a)) {
                     return Some(plain(origin, Kind::Code));
                 }
             }
             let callee = strip(&c.callee);
             // A function literal called on the spot gives what it returns.
-            if let Some(t) = literal_returns(scoping, sites, tainted, callee) {
+            if let Some(t) = literal_returns(scoping, sites, tainted, memo, callee) {
                 return Some(Taint { origin: t.origin, kind: if t.kind == Kind::Maker { Kind::Handle } else { Kind::Data }, ty: t.ty });
             }
             match callee {
@@ -518,7 +631,7 @@ fn classify(scoping: &Scoping, sites: &Sites, tainted: &Tainted, e: &Expression<
                     }
                 }
                 Expression::StaticMemberExpression(m) => {
-                    if let Some(o) = classify(scoping, sites, tainted, &m.object) {
+                    if let Some(o) = classify(scoping, sites, tainted, memo, &m.object) {
                         let platform = is_platform_method(o.ty, m.property.name.as_str());
                         if o.kind == Kind::Code || (o.kind == Kind::Handle && !platform) {
                             return Some(plain(o.origin, Kind::Code));
@@ -526,7 +639,7 @@ fn classify(scoping: &Scoping, sites: &Sites, tainted: &Tainted, e: &Expression<
                     }
                 }
                 Expression::ComputedMemberExpression(m) => {
-                    if let Some(o) = classify(scoping, sites, tainted, &m.object) {
+                    if let Some(o) = classify(scoping, sites, tainted, memo, &m.object) {
                         if o.kind >= Kind::Handle {
                             return Some(plain(o.origin, Kind::Code));
                         }
@@ -534,12 +647,12 @@ fn classify(scoping: &Scoping, sites: &Sites, tainted: &Tainted, e: &Expression<
                 }
                 _ => {}
             }
-            origin_of_expr(scoping, sites, tainted, e).map(|origin| plain(origin, Kind::Data))
+            origin_of_expr(scoping, sites, tainted, memo, e).map(|origin| plain(origin, Kind::Data))
         }
         Expression::ArrowFunctionExpression(_) | Expression::FunctionExpression(_) => {
-            literal_returns(scoping, sites, tainted, e)
+            literal_returns(scoping, sites, tainted, memo, e)
         }
-        other => origin_of_expr(scoping, sites, tainted, other).map(|origin| plain(origin, Kind::Data)),
+        other => origin_of_expr(scoping, sites, tainted, memo, other).map(|origin| plain(origin, Kind::Data)),
     }
 }
 
@@ -551,15 +664,16 @@ struct Propagate<'s> {
     fn_params: &'s FnParams,
     tainted: Tainted,
     changed: bool,
+    memo: &'s Memo,
 }
 
 impl Propagate<'_> {
     fn origin(&self, e: &Expression<'_>) -> Option<Span> {
-        origin_of_expr(self.scoping, self.sites, &self.tainted, e)
+        origin_of_expr(self.scoping, self.sites, &self.tainted, self.memo, e)
     }
 
     fn classify(&self, e: &Expression<'_>) -> Option<Taint> {
-        classify(self.scoping, self.sites, &self.tainted, e)
+        classify(self.scoping, self.sites, &self.tainted, self.memo, e)
     }
 
     /// A symbol only moves up in kind, so the loop ends.
@@ -660,6 +774,7 @@ struct SinkFinder<'s> {
     sites: &'s Sites,
     tainted: &'s Tainted,
     hits: Vec<FlowHit>,
+    memo: &'s Memo,
 }
 
 impl SinkFinder<'_> {
@@ -669,7 +784,7 @@ impl SinkFinder<'_> {
             if site.arg.is_some_and(|only| usize::from(only) != i) {
                 continue;
             }
-            if let Some(origin) = origin_of_arg(self.scoping, self.sites, self.tainted, a) {
+            if let Some(origin) = origin_of_arg(self.scoping, self.sites, self.tainted, self.memo, a) {
                 self.hits.push(FlowHit { sink: at, origin, callee: false });
                 return;
             }
@@ -688,16 +803,16 @@ impl SinkFinder<'_> {
                 .and_then(|s| self.tainted.get(&s).copied())
                 .filter(|t| t.kind == Kind::Code)
                 .map(|t| t.origin),
-            Expression::StaticMemberExpression(m) => classify(self.scoping, self.sites, self.tainted, &m.object)
+            Expression::StaticMemberExpression(m) => classify(self.scoping, self.sites, self.tainted, self.memo, &m.object)
                 .filter(|o| o.kind == Kind::Code || (o.kind == Kind::Handle && !is_platform_method(o.ty, m.property.name.as_str())))
                 .map(|o| o.origin),
-            Expression::ComputedMemberExpression(m) => classify(self.scoping, self.sites, self.tainted, &m.object)
+            Expression::ComputedMemberExpression(m) => classify(self.scoping, self.sites, self.tainted, self.memo, &m.object)
                 .filter(|o| o.kind >= Kind::Handle)
                 .map(|o| o.origin),
             // `new Function(d)()` and `eval(t)()`: the sink itself is already reported.
             Expression::NewExpression(n) if is_sink(self.sites, n.span) => None,
             Expression::CallExpression(c) if is_sink(self.sites, c.span) => None,
-            other => classify(self.scoping, self.sites, self.tainted, other).filter(|t| t.kind == Kind::Code).map(|t| t.origin),
+            other => classify(self.scoping, self.sites, self.tainted, self.memo, other).filter(|t| t.kind == Kind::Code).map(|t| t.origin),
         };
         if let Some(origin) = origin {
             self.hits.push(FlowHit { sink: it.span, origin, callee: true });
@@ -781,6 +896,7 @@ mod tests {
         let mut stub = Stub { src, sites: Sites::new() };
         stub.visit_program(program);
         find_flows(program, sem.semantic.scoping(), &stub.sites)
+            .hits
             .into_iter()
             .filter(|h| !h.callee)
             .map(|h| {
@@ -800,6 +916,7 @@ mod tests {
         let mut stub = Stub { src, sites: Sites::new() };
         stub.visit_program(program);
         find_flows(program, sem.semantic.scoping(), &stub.sites)
+            .hits
             .into_iter()
             .filter(|h| h.callee)
             .map(|h| {
@@ -1125,9 +1242,50 @@ mod tests {
         }
         let mut mark = Mark(src, stub.sites.clone());
         mark.visit_program(&ret.program);
-        let hits = find_flows(&ret.program, sem.semantic.scoping(), &mark.1);
+        let hits = find_flows(&ret.program, sem.semantic.scoping(), &mark.1).hits;
         let sinks: Vec<_> =
             hits.iter().map(|h| &src[h.sink.start as usize..h.sink.end as usize]).collect();
         assert_eq!(sinks, vec!["T(t, 1)"]);
+    }
+
+    fn run_within(src: &str, limit: u64) -> Flows {
+        let alloc = Allocator::default();
+        let ret = Parser::new(&alloc, src, SourceType::mjs()).parse();
+        let sem = SemanticBuilder::new().build(&ret.program);
+        let mut stub = Stub { src, sites: Sites::new() };
+        stub.visit_program(&ret.program);
+        find_flows_within(&ret.program, sem.semantic.scoping(), &stub.sites, limit)
+    }
+
+    #[test]
+    fn a_check_that_passes_its_step_limit_says_it_did_not_finish() {
+        let src = "const t = await fetch(u); eval(t);";
+        assert!(run_within(src, 1_000).finished);
+        assert!(!run_within(src, 0).finished);
+    }
+
+    #[test]
+    fn a_flow_that_needs_more_rounds_than_the_limit_is_reported_as_unfinished() {
+        // Each assignment is written before the one that taints its right side: one link a round.
+        let mut s = String::from("function f() { eval(v0); }");
+        let n = MAX_ROUNDS + 5;
+        for i in 0..n {
+            s.push_str(&format!("let v{i}; function g{i}() {{ v{i} = v{}; }}", i + 1));
+        }
+        s.push_str(&format!("let v{n} = fetch(u);"));
+        let out = run_within(&s, u64::MAX);
+        assert!(!out.finished);
+        assert!(out.hits.is_empty());
+    }
+
+    #[test]
+    fn a_long_chain_on_a_network_object_is_not_walked_again_from_every_link() {
+        // On a thread with a large stack, as a real run has: the walk recurses once per link.
+        let t = std::thread::Builder::new().stack_size(256 * 1024 * 1024).spawn(|| {
+            let src = format!("const n = net.connect(o); n{};", ".then(f)".repeat(3_000));
+            // A walk from every link would take millions of steps.
+            assert!(run_within(&src, 200_000).finished);
+        });
+        t.expect("thread").join().expect("the check");
     }
 }

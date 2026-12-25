@@ -168,7 +168,9 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
     }
 
     let flows = flow::find_flows(&ret.program, sem.semantic.scoping(), &matcher.sites);
-    for hit in &flows {
+    // False once any of the checks below gives up, so that a file is never passed over in silence.
+    let mut finished = flows.finished;
+    for hit in &flows.hits {
         // Located at the sink; the detail is the quoted source expression; `origin` is where
         // the data entered. An unresolved fact for the same sink (computed code) stays beside it.
         let detail = Quoted::new(matcher.ctx.text(hit.origin));
@@ -187,7 +189,9 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
             sites.entry(at).or_default().source = true;
         }
         // A call on a decoded value is not a hit: only what reaches a code or command argument.
-        for hit in flow::find_flows(&ret.program, sem.semantic.scoping(), &sites).iter().filter(|h| !h.callee) {
+        let decoded = flow::find_flows(&ret.program, sem.semantic.scoping(), &sites);
+        finished &= decoded.finished;
+        for hit in decoded.hits.iter().filter(|h| !h.callee) {
             let detail = Quoted::new(matcher.ctx.text(hit.origin));
             let mut fact = StaticFact::new(FactKind::Flow, matcher.ctx.span(hit.sink), Some(detail));
             fact.origin = Some(matcher.ctx.span(hit.origin));
@@ -203,12 +207,17 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
         .filter(|f| f.effect == Some(Effect::NetOut))
         .map(|f| (f.at().start_byte, f.at().end_byte))
         .collect();
-    for leak in super::leak::find(&matcher.ctx, &ret.program, &whole_env, &requests) {
+    let sent = super::leak::find(&matcher.ctx, &ret.program, &whole_env, &requests);
+    finished &= sent.finished;
+    for leak in sent.leaks {
         let detail = Quoted::new(matcher.ctx.text(leak.origin));
         let mut fact = StaticFact::new(FactKind::Flow, matcher.ctx.span(leak.sink), Some(detail));
         fact.origin = Some(matcher.ctx.span(leak.origin));
         fact.flow_sink = Some(FlowSink::Sent);
         matcher.ctx.facts.push(fact);
+    }
+    if !finished {
+        matcher.ctx.check_not_finished();
     }
 
     // Which function each fact is inside, and what each function does and reaches.
@@ -239,7 +248,7 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
 
     let mut out = matcher.ctx.finish();
     out.facts.sort_by_key(|f| (f.at().start_byte, f.at().end_byte));
-    Analysis { file: out, flows, summaries, link }
+    Analysis { file: out, flows: flows.hits, summaries, link }
 }
 
 /// The identifier at the root of `a`, `a.b`, `a.b.c`. None for anything else.

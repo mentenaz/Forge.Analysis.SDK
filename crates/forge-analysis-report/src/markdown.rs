@@ -168,6 +168,7 @@ fn unresolved_text(r: UnresolvedReason) -> (&'static str, &'static str) {
         UnsupportedSyntax => ("Syntax not supported", "A form this version of the analysis does not read."),
         ParseFailed => ("File did not parse", "The file has syntax errors, so nothing in it is known."),
         TooDeeplyNested => ("File too deeply nested to read safely", "The file nests brackets so deeply, or the machine could not give the analysis enough room to read it safely, so it was not read and nothing in it is known."),
+        CheckNotFinished => ("Flow check not finished", "Following where values travel reached a limit on this file, so flows in it may be missing."),
     }
 }
 

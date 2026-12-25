@@ -42,8 +42,16 @@ const SEND_METHODS: [&str; 5] = ["write", "end", "send", "post", "sendBeacon"];
 const MAX_ROUNDS: usize = 16;
 
 /// How far back one value or chain of calls is followed. Without a limit a file made of one very
-/// long chain would cost the square of its length.
-const MAX_DEPTH: u32 = 64;
+/// long chain would cost the square of its length. A check that stops here says so.
+const MAX_DEPTH: u32 = 512;
+
+/// What the check found, and whether it got to the end.
+#[derive(Default)]
+pub(super) struct Found {
+    pub leaks: Vec<Leak>,
+    /// False when a limit was reached, so a send may be missing.
+    pub finished: bool,
+}
 
 type Span2 = (u32, u32);
 
@@ -58,11 +66,11 @@ pub(super) fn find(
     program: &Program<'_>,
     env_reads: &BTreeSet<Span2>,
     requests: &BTreeSet<Span2>,
-) -> Vec<Leak> {
+) -> Found {
     let mut credential = Credentials { ctx, out: BTreeMap::new() };
     credential.visit_program(program);
     if env_reads.is_empty() && credential.out.is_empty() {
-        return Vec::new();
+        return Found { leaks: Vec::new(), finished: true };
     }
     let mut params = Params { by_name: BTreeMap::new() };
     params.visit_program(program);
@@ -78,16 +86,22 @@ pub(super) fn find(
         changed: false,
         hits: BTreeMap::new(),
         depth: Cell::new(0),
+        cut: Cell::new(false),
     };
+    let mut settled = false;
     for _ in 0..MAX_ROUNDS {
         t.changed = false;
         t.hits.clear();
         t.visit_program(program);
         if !t.changed {
+            settled = true;
             break;
         }
     }
-    t.hits.into_iter().map(|((start, end), origin)| Leak { sink: Span::new(start, end), origin }).collect()
+    Found {
+        finished: settled && !t.cut.get(),
+        leaks: t.hits.into_iter().map(|((start, end), origin)| Leak { sink: Span::new(start, end), origin }).collect(),
+    }
 }
 
 // ---- calls that read a credential file ----
@@ -199,6 +213,8 @@ struct Tracer<'c, 's> {
     changed: bool,
     hits: BTreeMap<Span2, Span>,
     depth: Cell<u32>,
+    /// Set when something was not followed because of `MAX_DEPTH`.
+    cut: Cell<bool>,
 }
 
 impl Tracer<'_, '_> {
@@ -217,6 +233,7 @@ impl Tracer<'_, '_> {
     /// Where the value came from, if `e` may hold it.
     fn carries(&self, e: &Expression<'_>) -> Option<Span> {
         if self.depth.get() >= MAX_DEPTH {
+            self.cut.set(true);
             return None;
         }
         self.depth.set(self.depth.get() + 1);
@@ -313,6 +330,7 @@ impl Tracer<'_, '_> {
     /// `e` is, or was built from, a network request the catalog matched.
     fn is_connection(&self, e: &Expression<'_>) -> bool {
         if self.depth.get() >= MAX_DEPTH {
+            self.cut.set(true);
             return false;
         }
         self.depth.set(self.depth.get() + 1);

@@ -94,9 +94,11 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   environment or a credential file reaching a network send, followed only through copies and re-packaging, never through
   another call (`fetch(urlFrom(env))` is configuration). One named variable does not count (decided with Francois, 24 Dec
   2026): case `use_env_send` stays grade C. No hit on `Forge.Lite`.
-- **Known slowness (not fixed):** the network flow check is cubic on a long chain of method calls on a network object
-  (`n.connect(1).then(f).then(f)...`): 500 links 1 s, 1000 links 8 s, 2000 over 60 s. The time budget is checked between
-  files only, so one small hostile file can hang a scan.
+- **Limits of the flow and send checks, and they are reported:** the flow check keeps each call's answer for one round
+  (`Memo` in `flow.rs`), so a long chain on a network object is not walked again from every link (before, 2000 links took
+  over 60 s). Backstops: `BASE_STEPS` + `STEPS_PER_BYTE` per file, 64 rounds (flow), 16 rounds and a depth of 512 (send).
+  A file that reaches one gets the unresolved fact `check_not_finished` and the brief says `incomplete` (brief reason of the
+  same name). The time budget is still checked between files only.
 - **Known gap:** `function` declarations are not tracked as values; `import()` of a network URL is not a source of `Code`; a wrapper
   class built from a response (`new Wrapper(await fetch(u)).run()`) is data, so only a code-argument flow would catch it.
   Measured on `Forge.Lite`: flows 61 -> 2 (the brief said `data_reaches_code: 2`; the report could not be written because the disk was

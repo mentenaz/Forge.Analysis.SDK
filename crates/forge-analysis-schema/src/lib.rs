@@ -451,6 +451,9 @@ pub enum UnresolvedReason {
     /// room needed to read it safely could not be reserved, so it was not parsed. Nothing in it
     /// is known.
     TooDeeplyNested,
+    /// A check of where values travel (network data, decoded text, the environment or a
+    /// credential file) reached a limit and gave up, so flows in this file may be missing.
+    CheckNotFinished,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]

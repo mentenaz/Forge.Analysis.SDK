@@ -124,6 +124,7 @@ fn unresolved_rank(r: UnresolvedReason) -> u8 {
         UnsupportedSyntax => 12,
         ParseFailed => 13,
         TooDeeplyNested => 14,
+        CheckNotFinished => 15,
     }
 }
 
