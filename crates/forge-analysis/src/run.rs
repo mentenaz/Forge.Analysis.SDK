@@ -6,7 +6,7 @@ use forge_analysis_core::imports::{
     FileIndex, LinkFile, resolve_listed,
 };
 use forge_analysis_intake::{
-    snapshot_from_memory_ordered, snapshot_ordered, IntakeError, MemFile, Options, ReadOrder, SkipReason, Snapshot,
+    reads_text, snapshot_from_memory_ordered, snapshot_ordered, IntakeError, MemFile, Options, ReadOrder, SkipReason, Snapshot,
 };
 use forge_analysis_report::{
     build, classify_path, is_auto_run_code, is_auto_run_config, BuildError, FileInput, NotAnalysedFile,
@@ -107,6 +107,12 @@ fn runs_by_itself(name: &str) -> bool {
         || is_auto_run_code(name)
         || is_auto_run_config(name)
         || is_config_manifest(name)
+}
+
+/// A tool's own file with no extension, such as a `.husky` hook. It stays listed as not analysed
+/// even when it is written in JavaScript: reading it as ordinary code would hide that it runs by itself.
+fn unread_auto_run(name: &str) -> bool {
+    Path::new(name).extension().is_none() && is_auto_run_config(name)
 }
 
 /// The path as the linker reads it from a declaration: relative to the declaring file.
@@ -250,7 +256,10 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
                     wants.push(w);
                 }
                 done = true;
-            } else if let Some(a) = analyze_file_full(&f.path, text, &catalog) {
+            } else if let Some(a) = (!unread_auto_run(name))
+                .then(|| analyze_file_full(&f.path, text, &catalog))
+                .flatten()
+            {
                 if quick {
                     for edge in &a.link.imports {
                         if let Some(target) = index.resolve(name, &edge.spec).and_then(|t| by_name.get(t)) {
@@ -305,7 +314,19 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
             SkipReason::TooLarge { size } => (s.path.text().to_string(), Some(*size)),
             _ => (s.path.text().to_string(), None),
         };
-        not_analysed.push(NotAnalysedFile { path: Quoted::new(&text), size, kind: skip_kind(&s.reason) });
+        // A limit left out a file that would not have been read as code anyway: it is listed as
+        // what it is, like a small one. A name with no extension could be a script, so it stays.
+        let name = s.path.text();
+        let by_limit = matches!(
+            s.reason,
+            SkipReason::TooLarge { .. } | SkipReason::TotalCapReached | SkipReason::FileCapReached
+        );
+        let kind = if by_limit && Path::new(name).extension().is_some() && !reads_text(name, &opts.limits) {
+            classify_path(name)
+        } else {
+            skip_kind(&s.reason)
+        };
+        not_analysed.push(NotAnalysedFile { path: Quoted::new(&text), size, kind });
     }
 
     let link_files: Vec<LinkFile<'_>> = analysed.iter().map(|(p, a)| LinkFile { path: p, info: &a.link }).collect();

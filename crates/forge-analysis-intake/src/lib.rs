@@ -10,7 +10,7 @@
 //! `core.hooksPath`, aliases and filters in the config). The `.git` folder is still recorded once
 //! as ignored, so the rest of it stays counted as not read. The inert `*.sample` hooks are not read.
 
-use forge_analysis_schema::{Hash, Quoted, RelPath};
+use forge_analysis_schema::{script_language, Hash, Quoted, RelPath};
 use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::io::Read;
@@ -83,8 +83,8 @@ const BUILT_OUTPUT: &[&str] = &["out", "dist", "coverage", ".next", ".nuxt"];
 
 /// The place of a file among those not asked for by name: source, built output, the rest.
 fn tier(rel: &str, opts: &Options) -> u8 {
-    let (parents, name) = rel.rsplit_once('/').unwrap_or(("", rel));
-    if !(is_source(name, &opts.source_extensions) || keeps_text(rel, opts)) {
+    let parents = rel.rsplit_once('/').map_or("", |(p, _)| p);
+    if !reads_text(rel, opts) {
         2
     } else if parents.split('/').any(|d| BUILT_OUTPUT.contains(&d)) {
         1
@@ -239,6 +239,13 @@ enum Walk {
     GitHooks,
 }
 
+/// Is the text of the file at this path kept, going by its name alone? A script with no extension
+/// is also kept, but that shows only once it is read.
+pub fn reads_text(rel: &str, opts: &Options) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    is_source(name, &opts.source_extensions) || keeps_text(rel, opts)
+}
+
 /// Is this a file whose text is kept although its name has no source extension?
 fn keeps_text(rel: &str, opts: &Options) -> bool {
     let lower = rel.to_ascii_lowercase();
@@ -391,7 +398,6 @@ pub fn snapshot_ordered(root: &Path, opts: &Options, order: &ReadOrder<'_>) -> R
     let mut queue = Queue::new(listed.iter().map(|l| l.0.clone()).collect(), opts, order);
     while let Some((i, follow)) = queue.next() {
         let (rel, path, rel_path, size) = &listed[i];
-        let name = rel.rsplit('/').next().unwrap_or(rel);
         let mut skip = |reason: SkipReason, skipped: &mut Vec<(String, Skipped)>, dropped: &mut u64| {
             unread.push(rel.clone());
             record(skipped, dropped, rel, reason);
@@ -431,7 +437,7 @@ pub fn snapshot_ordered(root: &Path, opts: &Options, order: &ReadOrder<'_>) -> R
         total += read_len;
         let sha256 = Hash::of(&bytes);
 
-        let (text, invalid_utf8) = if is_source(name, &opts.source_extensions) || keeps_text(rel, opts) {
+        let (text, invalid_utf8) = if reads_text(rel, opts) || script_language(rel, &bytes).is_some() {
             match String::from_utf8(bytes) {
                 Ok(s) => (Some(s), false),
                 Err(e) => (Some(String::from_utf8_lossy(e.as_bytes()).into_owned()), true),
@@ -517,7 +523,6 @@ pub fn snapshot_from_memory_ordered(input: Vec<MemFile>, opts: &Options, order: 
         let rel = listed[i].0.clone();
         let rel_path = listed[i].1.clone();
         let Some(bytes) = listed[i].2.take() else { continue };
-        let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
         let size = bytes.len() as u64;
         let reason = if files.len() >= opts.max_files {
             Some(SkipReason::FileCapReached)
@@ -535,7 +540,7 @@ pub fn snapshot_from_memory_ordered(input: Vec<MemFile>, opts: &Options, order: 
         }
         total += size;
         let sha256 = Hash::of(&bytes);
-        let (text, invalid_utf8) = if is_source(&name, &opts.source_extensions) || keeps_text(&rel, opts) {
+        let (text, invalid_utf8) = if reads_text(&rel, opts) || script_language(&rel, &bytes).is_some() {
             match String::from_utf8(bytes) {
                 Ok(s) => (Some(s), false),
                 Err(e) => (Some(String::from_utf8_lossy(e.as_bytes()).into_owned()), true),

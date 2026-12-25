@@ -104,6 +104,12 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   Measured on `Forge.Lite`: flows 61 -> 2 (the brief said `data_reaches_code: 2`; the report could not be written because the disk was
   full, so which two were not read, and a re-run was stopped for low memory). Expected: `new Function` on fetched extension code and
   the call to the function it returns.
+- **Scripts with no extension** (`script_language` in the schema, used by intake and core): a name without a dot whose
+  first line is `#!` naming node, ts-node, tsx, bun or deno is read as code (before, a `bin/cli` script was never read).
+  An auto-run file such as a `.husky` hook stays listed as not analysed, so that it is not mistaken for ordinary code.
+- **Files over a limit** (`run.rs`): a file left out by a size or count limit, with an extension we would not have read,
+  is listed as what it is (other file, binary, archive) like a small one, so a large picture does not make the brief
+  `incomplete`. Code, JSON, build files, auto-run files and names with no extension still do.
 - **Call graph** (`callgraph.rs`): `Edges.seen_refs` keeps references unique. `Graph::owner` is O(functions)
   per call and may need an index later.
 - A quadratic `Vec::contains` on nested function chains (`a=>a=>...`) was fixed in step 20. The slow test
@@ -121,7 +127,7 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
 
 `.github/workflows/ci.yml`: fast tests on Ubuntu and Windows, `cargo deny` on core, and the full release suite on pushes
 to master/main (not pull requests), plus the `notices` job. Only GitHub's own actions are used. Passed on its first run
-(before the `notices` job existed: that job has not run on GitHub yet).
+The `notices` job has run and passed since.
 
 ## Commands (PowerShell, from the workspace folder)
 

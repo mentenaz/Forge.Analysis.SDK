@@ -865,6 +865,29 @@ impl StaticFact {
         errors
     }
 }
+/// The language of a script that has no file extension, from its first line: `js` or `ts` when a
+/// JavaScript runtime runs it, else nothing. A path with an extension is never a script here.
+pub fn script_language(path: &str, start: &[u8]) -> Option<&'static str> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    if name.contains('.') {
+        return None;
+    }
+    let line = start.strip_prefix(b"#!")?;
+    let line = line.split(|b| *b == b'\n').next()?;
+    let line = std::str::from_utf8(&line[..line.len().min(256)]).ok()?;
+    // `/usr/bin/node`, `/usr/bin/env node`, `/usr/bin/env -S node --flag`
+    let mut words = line.split_whitespace().map(|w| w.rsplit('/').next().unwrap_or(w));
+    let mut program = words.next()?;
+    if program == "env" {
+        program = words.find(|w| !w.starts_with('-') && !w.contains('='))?;
+    }
+    match program {
+        "node" | "nodejs" => Some("js"),
+        "ts-node" | "tsx" | "bun" | "deno" => Some("ts"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

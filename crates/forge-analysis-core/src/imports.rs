@@ -466,16 +466,28 @@ impl<'s> Ctx<'s> {
             return;
         }
 
-        // const f = require("m").name
+        // const f = require("m").name   /   const { a } = require("m").name
         if let Expression::StaticMemberExpression(m) = init {
             if let Some((outcome, sp)) = self.classify_require(&m.object) {
                 let module = self.emit_require(&outcome, sp);
+                let property = self.text(m.property.span);
+                // `require("fs").promises` is the module `fs/promises` under another name.
+                let promises = property == "promises" && module.as_deref() == Some("fs");
                 match (module, &d.id) {
+                    (Some(_), BindingPattern::BindingIdentifier(id)) if promises => {
+                        let local = self.text(id.span).to_string();
+                        self.bind(id.span, id, local, "fs/promises", BindingKind::Namespace);
+                    }
+                    (Some(_), BindingPattern::ObjectPattern(p)) if promises => {
+                        self.object_pattern(p, "fs/promises");
+                    }
                     (Some(module), BindingPattern::BindingIdentifier(id)) => {
-                        let imported = self.text(m.property.span).to_string();
+                        let imported = property.to_string();
                         let local = self.text(id.span).to_string();
                         self.bind(id.span, id, local, &module, BindingKind::Named { imported });
                     }
+                    // a member of a member: tracked to the module, but not named
+                    (Some(module), BindingPattern::ObjectPattern(p)) => self.member_pattern(p, &module),
                     (Some(_), _) => {
                         let t = self.text(d.span);
                         self.unresolved(d.span, UnresolvedReason::UnsupportedSyntax, t);
@@ -483,6 +495,30 @@ impl<'s> Ctx<'s> {
                     (None, _) => {}
                 }
             }
+        }
+    }
+
+    /// `const { a } = require("m").name`: each name is something inside `m` that we cannot name.
+    fn member_pattern(&mut self, p: &ObjectPattern<'_>, module: &str) {
+        for prop in &p.properties {
+            let target = match &prop.value {
+                BindingPattern::AssignmentPattern(a) => &a.left,
+                other => other,
+            };
+            match target {
+                BindingPattern::BindingIdentifier(id) if !prop.computed => {
+                    let local = self.text(id.span).to_string();
+                    self.bind(id.span, id, local, module, BindingKind::Opaque);
+                }
+                _ => {
+                    let t = self.text(prop.span);
+                    self.unresolved(prop.span, UnresolvedReason::UnsupportedSyntax, t);
+                }
+            }
+        }
+        if p.rest.is_some() {
+            let t = self.text(p.span);
+            self.unresolved(p.span, UnresolvedReason::UnsupportedSyntax, t);
         }
     }
 

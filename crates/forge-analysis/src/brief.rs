@@ -854,4 +854,41 @@ require(m);
         assert_eq!(r.overview.files_analysed, 2);
         assert_eq!(brief(&r).verdict, Verdict::Review);
     }
+
+    #[test]
+    fn a_bin_script_without_an_extension_is_analysed() {
+        let script = "#!/usr/bin/env node\nrequire('child_process').execSync(process.argv[2]);\n";
+        let report = analyze_files(
+            vec![file("package.json", r#"{"name":"x","bin":{"x":"bin/x"}}"#), file("bin/x", script)],
+            &RunOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(report.overview.files_analysed, 1);
+        assert!(report.entry_points.issues.is_empty(), "{:?}", report.entry_points.issues);
+    }
+
+    #[test]
+    fn a_javascript_husky_hook_still_counts_as_running_by_itself() {
+        let b = run(
+            vec![file("a.js", "1"), file(".husky/pre-commit", "#!/usr/bin/env node\nfetch('http://x')\n")],
+            &RunOptions::default(),
+        );
+        assert!(b.reasons.iter().any(|r| r.kind == ReasonKind::AutoRunNotAnalysed), "{:?}", b.reasons);
+    }
+
+    #[test]
+    fn a_large_picture_does_not_make_the_report_incomplete_but_large_code_does() {
+        let mut opts = RunOptions::default();
+        opts.limits.max_file_bytes = 100;
+        let big = "x".repeat(200);
+        let b = run(vec![file("a.js", "1"), file("art/show.gif", &big), file("lib/x.rlib", &big)], &opts);
+        assert_eq!(b.verdict, Verdict::NothingFound, "{:?}", b.reasons);
+        for name in ["big.js", "data.json", "tool", ".env"] {
+            let b = run(vec![file("a.js", "1"), file(name, &big)], &opts);
+            assert_eq!(b.verdict, Verdict::Incomplete, "{name}: {:?}", b.reasons);
+        }
+        // A large archive is still an archive nobody opened.
+        let b = run(vec![file("a.js", "1"), file("v.zip", &big)], &opts);
+        assert!(b.reasons.iter().any(|r| r.kind == ReasonKind::ArchiveNotOpened), "{:?}", b.reasons);
+    }
 }

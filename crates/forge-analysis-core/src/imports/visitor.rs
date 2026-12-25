@@ -14,7 +14,7 @@ use super::flow::{self, FlowHit, Site};
 use super::handles::{self, Handles};
 use super::summary::{self, Bound};
 use forge_analysis_catalog::{Catalog, Entry, Role};
-use forge_analysis_schema::{
+use forge_analysis_schema::{script_language, 
     Delay, Effect, FactKind, FlowSink, FunctionSummary, Lane, Quoted, RelPath, StaticFact, Timing,
     UnresolvedReason,
 };
@@ -74,7 +74,12 @@ pub fn analyze_file(file: &RelPath, source: &str, catalog: &Catalog) -> Option<F
 
 /// Like `analyze_file`, and also returns the flow hits.
 pub fn analyze_file_full(file: &RelPath, source: &str, catalog: &Catalog) -> Option<Analysis> {
-    let source_type = SourceType::from_path(file.as_quoted().text()).ok()?;
+    let path = file.as_quoted().text();
+    let source_type = SourceType::from_path(path).ok().or_else(|| {
+        // A script with no extension, such as `bin/cli`, says what runs it on its first line.
+        let language = script_language(path, source.as_bytes())?;
+        SourceType::from_path(format!("script.{language}")).ok()
+    })?;
     if max_bracket_depth(source) > MAX_BRACKET_DEPTH {
         let mut ctx = Ctx::new(file, source);
         ctx.too_deep();
@@ -2575,5 +2580,39 @@ App();"#,
         .unwrap();
         assert_eq!(a.file.facts.len(), b.file.facts.len());
         assert_eq!(a.link, b.link, "same input, same link info");
+    }
+
+    #[test]
+    fn destructuring_fs_promises_is_read_as_fs_promises() {
+        for src in [
+            r#"const { writeFile, mkdir } = require("fs").promises; writeFile("x", "y");"#,
+            r#"const fsp = require("node:fs").promises; fsp.writeFile("x", "y");"#,
+        ] {
+            let f = run("a.js", src);
+            assert_eq!(effect(&f).map(|e| e.0), Some(Effect::FsWrite), "{src}");
+            assert!(reasons(&f).is_empty(), "{src}: {:?}", reasons(&f));
+        }
+    }
+
+    #[test]
+    fn destructuring_another_member_is_tracked_but_not_named() {
+        let f = run("a.js", r#"const { a } = require("fs").constants; a();"#);
+        assert!(!reasons(&f).contains(&UnresolvedReason::UnsupportedSyntax), "{:?}", reasons(&f));
+        assert!(!reasons(&f).is_empty(), "the call is still reported");
+        // What still cannot be followed is still said.
+        let f = run("a.js", r#"const { a, ...rest } = require("fs").constants;"#);
+        assert_eq!(reasons(&f), vec![UnresolvedReason::UnsupportedSyntax]);
+    }
+
+    #[test]
+    fn a_script_without_an_extension_is_read_when_its_first_line_names_a_runtime() {
+        for first in ["#!/usr/bin/env node", "#!/usr/bin/node\r", "#!/usr/bin/env -S node --no-warnings", "#!/usr/bin/env bun"] {
+            let f = run("bin/cli", &format!("{first}\nrequire(\"fs\").rmSync(\"x\");\n"));
+            assert_eq!(effect(&f).map(|e| e.0), Some(Effect::FsDelete), "{first}");
+        }
+        let catalog = Catalog::node_defaults();
+        for (path, src) in [("bin/cli", "#!/bin/sh\necho\n"), ("bin/cli", "require(1)"), ("notes.txt", "#!/usr/bin/env node\n")] {
+            assert!(analyze_file(&RelPath::new(path).unwrap(), src, &catalog).is_none(), "{path} {src}");
+        }
     }
 }
