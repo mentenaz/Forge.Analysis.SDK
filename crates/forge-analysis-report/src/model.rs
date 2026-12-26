@@ -3,7 +3,7 @@
 //! No section ever drops an item: a long section is grouped, never cut.
 
 use forge_analysis_schema::{
-    DependencyInfo, Effect, EffectUse, EntryBasis, EntryIssue, FactId, FactKind, Finding, FlowSink, FnId, Header, Lane,
+    DependencyInfo, Effect, EffectUse, EntryBasis, EntryIssue, FactId, FactKind, FetchedRun, Finding, FlowSink, FnId, Header, Lane,
     Quoted, RelPath, ScriptTrigger, Span, Timing, UnlinkedReason, UnresolvedReason, UrlValue,
 };
 use serde::Serialize;
@@ -278,6 +278,8 @@ pub struct ScriptItem {
     pub name: Quoted,
     pub trigger: ScriptTrigger,
     pub command: Option<Quoted>,
+    /// Set when the command downloads or decodes something and runs it.
+    pub fetched: Option<FetchedRun>,
     /// Commands inside it we did not follow (the text of each), in source order.
     pub unfollowed: Vec<Quoted>,
 }

@@ -324,6 +324,7 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
                         name: s.name.clone(),
                         trigger: s.trigger,
                         command: f.detail().cloned(),
+                        fetched: s.fetched,
                         unfollowed: Vec::new(),
                     });
                 }

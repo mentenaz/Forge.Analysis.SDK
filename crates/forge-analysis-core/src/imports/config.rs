@@ -33,6 +33,7 @@
 mod settings;
 mod tomlcfg;
 
+use super::fetchrun::fetched_run;
 use super::json::{self, Jv, Kind, Member};
 use super::link::EntryWant;
 use super::package::{interpret_command, Action};
@@ -410,7 +411,9 @@ impl<'s> Cf<'s> {
     /// Something that runs, when it runs, and what it is.
     fn script(&mut self, name: &str, detail: &str, start: u32, end: u32, trigger: ScriptTrigger) {
         let mut f = StaticFact::new(FactKind::LifecycleScript, self.span(start, end), Some(Quoted::new(detail)));
-        f.script = Some(Script { name: Quoted::new(name), trigger });
+        // Read before the report shortens the text, so padding cannot hide the end of it.
+        let fetched = fetched_run(detail);
+        f.script = Some(Script { name: Quoted::new(name), trigger, fetched });
         self.facts.push(f);
     }
 

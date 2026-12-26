@@ -19,6 +19,7 @@ mod flow;
 mod handles;
 mod decode;
 mod env;
+mod fetchrun;
 mod leak;
 mod reach;
 mod visitor;

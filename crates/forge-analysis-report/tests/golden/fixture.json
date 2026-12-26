@@ -502,6 +502,7 @@
         "original_len": 11,
         "sha256": "a49e7322879b508315216932484ab33ee6052833f93ea74ce332df4e65e8fb12"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "curl",

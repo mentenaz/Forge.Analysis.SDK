@@ -371,6 +371,18 @@ pub enum ScriptTrigger {
 pub struct Script {
     pub name: Quoted,
     pub trigger: ScriptTrigger,
+    /// Set when the command downloads or decodes something and runs it.
+    pub fetched: Option<FetchedRun>,
+}
+
+/// Where the thing a command runs comes from, when it is not in the project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FetchedRun {
+    /// Downloaded when the command runs.
+    Downloaded,
+    /// Stored as encoded text and decoded when the command runs.
+    Encoded,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -1486,7 +1498,7 @@ mod tests {
     fn a_script_fact_needs_its_script_and_only_it() {
         let mut f = StaticFact::new(FactKind::LifecycleScript, pkg_span(), Some(Quoted::new("node x.js")));
         assert_eq!(f.validate(), vec![ValidationError::ScriptMismatch]);
-        f.script = Some(Script { name: Quoted::new("postinstall"), trigger: ScriptTrigger::Install });
+        f.script = Some(Script { name: Quoted::new("postinstall"), trigger: ScriptTrigger::Install, fetched: None });
         assert!(f.validate().is_empty());
         let mut call = StaticFact::new(FactKind::Call, pkg_span(), None);
         call.script = f.script.clone();
@@ -1521,7 +1533,7 @@ mod tests {
 
     #[test]
     fn a_script_serializes_with_a_quoted_name() {
-        let s = Script { name: Quoted::new("post\u{202e}install"), trigger: ScriptTrigger::Prepare };
+        let s = Script { name: Quoted::new("post\u{202e}install"), trigger: ScriptTrigger::Prepare, fetched: None };
         let v = serde_json::to_value(&s).unwrap();
         assert_eq!(v["name"]["text"], "postinstall");
         assert_eq!(v["trigger"], "prepare");

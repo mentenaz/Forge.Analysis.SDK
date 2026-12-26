@@ -94,7 +94,7 @@ fn fixture() -> Fixture {
 
     let script_at = sp("package.json", 4, 40, 60);
     let mut script = StaticFact::new(FactKind::LifecycleScript, script_at.clone(), Some(Quoted::new("curl x | sh")));
-    script.script = Some(Script { name: Quoted::new("postinstall"), trigger: ScriptTrigger::Install });
+    script.script = Some(Script { name: Quoted::new("postinstall"), trigger: ScriptTrigger::Install, fetched: None });
     let mut shell1 = StaticFact::new(FactKind::Unresolved, script_at.clone(), Some(Quoted::new("curl")));
     shell1.unresolved = Some(UnresolvedReason::ShellCommand);
     let mut shell2 = StaticFact::new(FactKind::Unresolved, script_at, Some(Quoted::new("sh")));
@@ -306,7 +306,7 @@ fn a_script_lists_the_commands_we_did_not_follow() {
 fn scripts_are_ordered_install_first() {
     let mut fx = fixture();
     let mut manual = StaticFact::new(FactKind::LifecycleScript, sp("package.json", 2, 5, 9), Some(Quoted::new("x")));
-    manual.script = Some(Script { name: Quoted::new("start"), trigger: ScriptTrigger::Manual });
+    manual.script = Some(Script { name: Quoted::new("start"), trigger: ScriptTrigger::Manual, fetched: None });
     fx.pkg.push(manual);
     let r = fx.run();
     let t: Vec<ScriptTrigger> = r.scripts.iter().map(|s| s.trigger).collect();

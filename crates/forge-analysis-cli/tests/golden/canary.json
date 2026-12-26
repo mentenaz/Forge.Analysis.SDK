@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 11,
+    "schema": 12,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "e72ed51efe91cabe4adc7990d8a8049c1b251b14d86332dea5a2d2fb2f3d7eca",
@@ -328,6 +328,7 @@
         "original_len": 94,
         "sha256": "c3499a20adf19657f7ed590ac51793a210cec98b35bc4048d95ca5ea679886d4"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "node -e",
@@ -364,6 +365,7 @@
         "original_len": 23,
         "sha256": "f3b2b996fe423f0e75b4b98a82e3231a4c590d8995bffb9cca858c2f72f94b1d"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "tools/rustc-wrapper.cmd",
@@ -400,6 +402,7 @@
         "original_len": 42,
         "sha256": "111ae9d93e94c9c369e5fe390fdb30cd917e1264d284e6cae4aad668bf0e4fe3"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "type nul > \"markers\\dotnet-msbuild.marker\"",

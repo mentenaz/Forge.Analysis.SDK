@@ -6,7 +6,7 @@
 
 use forge_analysis_report::Report;
 use forge_analysis_schema::{
-    DependencySource, Effect, FactId, Finding, FlowSink, Lane, Quoted, RuleId, ScriptTrigger, Span,
+    DependencySource, Effect, FactId, FetchedRun, Finding, FlowSink, Lane, Quoted, RuleId, ScriptTrigger, Span,
     UnresolvedReason,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,6 +84,13 @@ pub fn findings(report: &Report) -> Vec<Finding> {
             ScriptTrigger::Hook | ScriptTrigger::Manual => continue,
         };
         add(rule, &s.at, s.command.as_ref(), vec![s.id.clone()]);
+        if let Some(fetched) = s.fetched {
+            let rule = match fetched {
+                FetchedRun::Downloaded => RuleId::DownloadsAndRuns,
+                FetchedRun::Encoded => RuleId::RunsEncodedCommand,
+            };
+            add(rule, &s.at, s.command.as_ref(), vec![s.id.clone()]);
+        }
     }
 
     for g in &report.effects {

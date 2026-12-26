@@ -30,7 +30,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 
 ```json
 {
-  "report_schema": 11,
+  "report_schema": 12,
   "snapshot_sha256": "<64 hex characters>",
   "verdict": "review",
   "scope": "full",
@@ -80,6 +80,8 @@ text from the analysed code; the report has each finding with its place and the 
 | `deletes_files_in_use` | Code can delete files when it is used, not only at install. | `low` | `medium` |
 | `decoded_text_runs` | Stored encoded text (base64, hex, character codes) can be decoded and run. | `medium` | `medium` |
 | `secrets_sent` | The whole environment or a credential file can be sent over the network. | `medium` | `medium` |
+| `downloads_and_runs` | A command that runs by itself can download something and run it. | `high` | `medium` |
+| `runs_encoded_command` | A command that runs by itself can decode stored text and run it. | `high` | `medium` |
 
 **An empty list means only that these rules matched nothing.** A program that shows findings must never present an empty
 list as safe. A quick scan reads less, so its list can be shorter than a full scan's; its verdict already says it is

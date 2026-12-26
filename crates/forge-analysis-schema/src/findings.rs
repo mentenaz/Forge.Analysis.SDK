@@ -23,6 +23,8 @@ pub enum RuleId {
     DeletesFilesInUse,
     DecodedTextRuns,
     SecretsSent,
+    DownloadsAndRuns,
+    RunsEncodedCommand,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -55,6 +57,8 @@ impl RuleId {
             RuleId::NetworkDataReachesCommand => "Network data can reach a command",
             RuleId::CallsServerChosenCode => "Code can call something the server chose",
             RuleId::InstallScriptRuns => "A script can run when the package is installed",
+            RuleId::DownloadsAndRuns => "A command that runs by itself downloads something and runs it",
+            RuleId::RunsEncodedCommand => "A command that runs by itself runs stored encoded text",
             RuleId::InstallTimeEffect => {
                 "Install-time code can use the network, start processes, change files or load code"
             }
@@ -77,7 +81,11 @@ impl RuleId {
             | RuleId::DeletesFilesInUse
             | RuleId::DecodedTextRuns
             | RuleId::SecretsSent => Category::Behavior,
-            RuleId::InstallScriptRuns | RuleId::AutomaticCommand | RuleId::DependencyOutsideRegistry => {
+            RuleId::InstallScriptRuns
+            | RuleId::AutomaticCommand
+            | RuleId::DependencyOutsideRegistry
+            | RuleId::DownloadsAndRuns
+            | RuleId::RunsEncodedCommand => {
                 Category::SupplyChain
             }
             RuleId::CodeChosenAtRunTime => Category::Unresolved,
@@ -88,7 +96,9 @@ impl RuleId {
         match self {
             RuleId::NetworkDataReachesCode
             | RuleId::NetworkDataReachesCommand
-            | RuleId::CallsServerChosenCode => Severity::High,
+            | RuleId::CallsServerChosenCode
+            | RuleId::DownloadsAndRuns
+            | RuleId::RunsEncodedCommand => Severity::High,
             RuleId::InstallTimeEffect
             | RuleId::AutomaticCommand
             | RuleId::DecodedTextRuns
@@ -110,7 +120,9 @@ impl RuleId {
             | RuleId::RunsCommandInUse
             | RuleId::DeletesFilesInUse
             | RuleId::DecodedTextRuns
-            | RuleId::SecretsSent => Confidence::Medium,
+            | RuleId::SecretsSent
+            | RuleId::DownloadsAndRuns
+            | RuleId::RunsEncodedCommand => Confidence::Medium,
             RuleId::InstallScriptRuns
             | RuleId::AutomaticCommand
             | RuleId::DependencyOutsideRegistry
@@ -123,7 +135,7 @@ impl RuleId {
         match self {
             RuleId::NetworkDataReachesCode => cwe("94"),
             RuleId::NetworkDataReachesCommand => cwe("78"),
-            RuleId::CallsServerChosenCode => cwe("494"),
+            RuleId::CallsServerChosenCode | RuleId::DownloadsAndRuns => cwe("494"),
             _ => Vec::new(),
         }
     }

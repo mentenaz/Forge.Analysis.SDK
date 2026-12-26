@@ -743,6 +743,8 @@ require(m);
             RuleId::DeletesFilesInUse,
             RuleId::DecodedTextRuns,
             RuleId::SecretsSent,
+            RuleId::DownloadsAndRuns,
+            RuleId::RunsEncodedCommand,
         ] {
             let name = serde_json::to_value(rule).unwrap().as_str().unwrap().to_string();
             // The row also has to give the grades the code gives.

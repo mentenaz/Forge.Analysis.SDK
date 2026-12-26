@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 11,
+    "schema": 12,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "fc72c706ef0551e9255916d6803b48eb637da4260a8b5c0888a5504a409f42f3",
@@ -626,6 +626,7 @@
         "original_len": 7,
         "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "sh x.sh",
@@ -662,6 +663,7 @@
         "original_len": 7,
         "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "sh x.sh",
@@ -698,6 +700,7 @@
         "original_len": 18,
         "sha256": "b3c7516fb7afaed9834565a52d437aa963aa40823477c12b911f9195d6e6ed2d"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "npx -y some-server",
@@ -734,6 +737,7 @@
         "original_len": 7,
         "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "sh x.sh",
@@ -770,6 +774,7 @@
         "original_len": 18,
         "sha256": "b3c7516fb7afaed9834565a52d437aa963aa40823477c12b911f9195d6e6ed2d"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "npx -y some-server",
@@ -806,6 +811,7 @@
         "original_len": 7,
         "sha256": "d7278e1a7afec3191d2ee3a7415eee0040a540af4951db4c3d4ade4254baf183"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "sh x.sh",
@@ -842,6 +848,7 @@
         "original_len": 11,
         "sha256": "e4456c0304a7b09f588cad156064d45698ddc06ac5ca35abd6a359faa691be8f"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "sh enter.sh",
@@ -878,6 +885,7 @@
         "original_len": 1,
         "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "x",
@@ -914,6 +922,7 @@
         "original_len": 5,
         "sha256": "f9d35d43770d39092a663e665e82ae1d84a9e0da3d0d10c407acada6a40cd281"
       },
+      "fetched": null,
       "unfollowed": []
     },
     {
@@ -943,6 +952,7 @@
         "original_len": 4,
         "sha256": "d05aa2a15fb3c40efeeb03bec445393f00074484cf01c8fb2da90ca6695a5531"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "make",

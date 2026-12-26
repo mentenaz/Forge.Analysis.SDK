@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 11,
+    "schema": 12,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "9ce6978007195f638eeee5bbb73f818d77aa1370dbd1aa0b2d698984b2b370ce",
@@ -550,6 +550,7 @@
         "original_len": 50,
         "sha256": "d2ea43e8a4f1b9883b2add7d115d7abf0183ccf11cb100495541ff5ca9510ec6"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "subshell",
@@ -586,6 +587,7 @@
         "original_len": 52,
         "sha256": "84802ce7f82d87756c80b54f16060291d432ccef7dda8a38d489ccb94d6d3a3b"
       },
+      "fetched": null,
       "unfollowed": [
         {
           "text": "subshell",

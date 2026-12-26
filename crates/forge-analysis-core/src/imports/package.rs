@@ -6,6 +6,7 @@
 //! <script>` are followed. Every other command, and anything built at run time (`$VAR`,
 //! `$(..)`, backticks), is reported as `ShellCommand`, with its program name quoted.
 
+use crate::imports::fetchrun::fetched_run;
 use crate::imports::json::{self, Jv, Kind, Member};
 use crate::imports::link::EntryWant;
 use forge_analysis_schema::{
@@ -278,7 +279,7 @@ impl<'s> Pk<'s> {
     fn implicit_gyp(&mut self, at: u32) {
         let sp = self.span(at, at + 1);
         let mut f = StaticFact::new(FactKind::LifecycleScript, sp, Some(Quoted::new("node-gyp rebuild")));
-        f.script = Some(Script { name: Quoted::new("install"), trigger: ScriptTrigger::Install });
+        f.script = Some(Script { name: Quoted::new("install"), trigger: ScriptTrigger::Install, fetched: None });
         self.facts.push(f);
         self.unresolved(at, at + 1, UnresolvedReason::ShellCommand, Some("node-gyp rebuild"));
     }
@@ -349,11 +350,14 @@ impl<'s> Pk<'s> {
         let mut actions: BTreeMap<String, Vec<Action>> = BTreeMap::new();
         let mut triggers: BTreeMap<String, ScriptTrigger> = BTreeMap::new();
 
+        let mut fact_of: BTreeMap<String, usize> = BTreeMap::new();
+
         for (name, cmd, start, end) in &table {
             let trigger = classify_script(name, &names);
             triggers.insert(name.clone(), trigger);
             let mut f = StaticFact::new(FactKind::LifecycleScript, self.span(*start, *end), Some(Quoted::new(cmd)));
-            f.script = Some(Script { name: Quoted::new(name), trigger });
+            f.script = Some(Script { name: Quoted::new(name), trigger, fetched: fetched_run(cmd) });
+            fact_of.insert(name.clone(), self.facts.len());
             self.facts.push(f);
 
             let acts = interpret_command(cmd, &names);
@@ -381,10 +385,14 @@ impl<'s> Pk<'s> {
             let mut seen: BTreeSet<String> = BTreeSet::new();
             seen.insert(root.clone());
             let mut stack: Vec<(String, usize)> = vec![(root.clone(), 0)];
+            // What a script reached through `npm run` downloads is run by the script that starts it.
+            let mut fetched = None;
             while let Some((name, depth)) = stack.pop() {
                 if depth > 32 {
                     continue;
                 }
+                let own = fact_of.get(&name).and_then(|&i| self.facts[i].script.as_ref()?.fetched);
+                fetched = fetched.or(own);
                 for a in actions.get(&name).into_iter().flatten() {
                     match a {
                         Action::Node(fs) => files.extend(fs.iter().cloned()),
@@ -398,6 +406,9 @@ impl<'s> Pk<'s> {
                         Action::Opaque(_) => {}
                     }
                 }
+            }
+            if let Some(s) = fact_of.get(root).and_then(|&i| self.facts[i].script.as_mut()) {
+                s.fetched = s.fetched.or(fetched);
             }
             for f in files {
                 self.want(&format!("scripts.{root}"), &f, install, false);
