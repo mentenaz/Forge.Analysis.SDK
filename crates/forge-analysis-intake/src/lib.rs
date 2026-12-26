@@ -42,7 +42,7 @@ impl Default for Options {
             ignored_dirs: vec!["node_modules".into(), ".git".into()],
             source_extensions: [
                 "js", "mjs", "cjs", "ts", "tsx", "jsx", "json", "csproj", "fsproj", "vbproj", "vcxproj", "proj", "props",
-                "targets", "toml",
+                "targets", "toml", "sln", "slnx",
             ]
                 .iter()
                 .map(|s| s.to_string())
@@ -243,7 +243,9 @@ enum Walk {
 /// is also kept, but that shows only once it is read.
 pub fn reads_text(rel: &str, opts: &Options) -> bool {
     let name = rel.rsplit('/').next().unwrap_or(rel);
-    is_source(name, &opts.source_extensions) || keeps_text(rel, opts)
+    let lower = name.to_ascii_lowercase();
+    // `.env` and `.env.local` and the like: read for the few variables that run something.
+    is_source(name, &opts.source_extensions) || keeps_text(rel, opts) || lower == ".env" || lower.starts_with(".env.")
 }
 
 /// Is this a file whose text is kept although its name has no source extension?

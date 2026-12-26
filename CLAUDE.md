@@ -110,6 +110,12 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
 - **Files over a limit** (`run.rs`): a file left out by a size or count limit, with an extension we would not have read,
   is listed as what it is (other file, binary, archive) like a small one, so a large picture does not make the brief
   `incomplete`. Code, JSON, build files, auto-run files and names with no extension still do.
+- **Settings files are read** (`imports/config/settings.rs`): `.env` and `.env.*`, VS Code `settings.json`, `launch.json`,
+  `extensions.json`, `.sln`, `.slnx`. `.env`: only variables that make a program load or run code (`NODE_OPTIONS` with a
+  loading flag, `LD_PRELOAD` and the like) give `review`, and **their values are never quoted**. Editor settings give
+  `review` only when the program is carried by the project (relative path, `${workspaceFolder}`, a share or URL; not
+  `node_modules`). Debug configurations are manual: shown, no review. A solution naming a project outside the analysed
+  folder is unresolved, so `incomplete`.
 - **Call graph** (`callgraph.rs`): `Edges.seen_refs` keeps references unique. `Graph::owner` is O(functions)
   per call and may need an index later.
 - A quadratic `Vec::contains` on nested function chains (`a=>a=>...`) was fixed in step 20. The slow test

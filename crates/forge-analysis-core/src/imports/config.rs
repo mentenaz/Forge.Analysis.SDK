@@ -25,9 +25,12 @@
 //! incomplete. Repeated keys are flagged, as in `package.json`: parsers disagree about which one
 //! wins, so a repeat is a way to hide a command.
 //!
+//! - `.env`, VS Code settings, debug and extension files, `*.sln` and `*.slnx` (`settings.rs`).
+//!
 //! Not followed: what a command does (`node ./x.js` is quoted, not read), files named by
 //! `include.path`, and keys not listed above.
 
+mod settings;
 mod tomlcfg;
 
 use super::json::{self, Jv, Kind, Member};
@@ -56,6 +59,12 @@ enum Manifest {
     Pyproject,
     Mise,
     Codex,
+    DotEnv,
+    EditorSettings,
+    Launch,
+    Extensions,
+    Sln,
+    Slnx,
 }
 
 /// Imports of the toolset itself, which every project has.
@@ -149,6 +158,18 @@ fn manifest(path: &str) -> Option<(Manifest, bool)> {
         Some((Manifest::Tasks, true))
     } else if ends(path, ".claude/settings.json") || ends(path, ".claude/settings.local.json") {
         Some((Manifest::Claude, false))
+    } else if name == ".env" || name.starts_with(".env.") {
+        Some((Manifest::DotEnv, false))
+    } else if ends(path, ".vscode/settings.json") {
+        Some((Manifest::EditorSettings, true))
+    } else if ends(path, ".vscode/launch.json") {
+        Some((Manifest::Launch, true))
+    } else if ends(path, ".vscode/extensions.json") {
+        Some((Manifest::Extensions, true))
+    } else if name.ends_with(".sln") {
+        Some((Manifest::Sln, false))
+    } else if name.ends_with(".slnx") {
+        Some((Manifest::Slnx, false))
     } else if name == ".mcp.json" || ends(path, ".cursor/mcp.json") {
         Some((Manifest::Mcp, false))
     } else if ends(path, ".vscode/mcp.json") {
@@ -247,15 +268,20 @@ pub fn analyze_config(file: &RelPath, src: &str) -> Option<ConfigAnalysis> {
     cf.msbuild_guess = matches!(kind, Manifest::Msbuild);
     if kind == Manifest::GitConfig {
         cf.git_config();
+    } else if kind == Manifest::DotEnv {
+        cf.dot_env();
+    } else if kind == Manifest::Sln {
+        cf.sln();
     } else if matches!(
         kind,
         Manifest::CargoConfig | Manifest::CargoToml | Manifest::RustToolchain | Manifest::Pyproject | Manifest::Mise | Manifest::Codex
     ) {
         cf.toml_file(kind);
-    } else if matches!(kind, Manifest::Msbuild | Manifest::NuGet) {
+    } else if matches!(kind, Manifest::Msbuild | Manifest::NuGet | Manifest::Slnx) {
         match xml::parse(src) {
             Err(_) => cf.unresolved(0, cf.len(), UnresolvedReason::ParseFailed, None),
             Ok(root) if kind == Manifest::Msbuild => cf.msbuild(&root),
+            Ok(root) if kind == Manifest::Slnx => cf.slnx(&root),
             Ok(root) => cf.nuget(&root),
         }
     } else {
@@ -269,6 +295,10 @@ pub fn analyze_config(file: &RelPath, src: &str) -> Option<ConfigAnalysis> {
                 Manifest::DevContainer => cf.dev_container(&root),
                 Manifest::Composer => cf.composer(&root),
                 Manifest::GlobalJson => cf.global(&root),
+                Manifest::EditorSettings => cf.editor_settings(&root),
+                Manifest::Launch => cf.launch(&root),
+                // Recommendations only: the editor asks before installing. Read so a bad file shows.
+                Manifest::Extensions => {}
                 _ => {}
             },
         }
@@ -1648,7 +1678,7 @@ mod tests {
         ] {
             assert!(is_config_manifest(p), "{p}");
         }
-        for p in ["props.txt", "csproj", "a.props.bak", "Directory.Build.rsp", "nuget.configx", "App.sln"] {
+        for p in ["props.txt", "csproj", "a.props.bak", "Directory.Build.rsp", "nuget.configx", "App.sln.bak"] {
             assert!(!is_config_manifest(p), "{p}");
         }
     }

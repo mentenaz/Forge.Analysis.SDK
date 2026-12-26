@@ -395,6 +395,13 @@ mod tests {
             ".mise.local.toml",
             ".codex/config.toml",
             ".gemini/settings.json",
+            ".env",
+            "a/.env.local",
+            ".vscode/settings.json",
+            ".vscode/launch.json",
+            ".vscode/extensions.json",
+            "App.sln",
+            "App.slnx",
         ] {
             assert!(is_config_manifest(p), "{p}");
             assert!(is_auto_run_config(p), "{p} is read but not on the auto-run table");
