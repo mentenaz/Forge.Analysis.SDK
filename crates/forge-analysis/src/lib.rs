@@ -5,6 +5,7 @@
 //! the disk. The core crate stays pure; reading folders and the clock live here.
 
 mod brief;
+mod cache;
 mod run;
 
 pub use brief::{brief, Brief, BriefFinding, Reason, ReasonKind, Scope, Verdict, MAX_REASONS};

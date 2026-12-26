@@ -1,5 +1,6 @@
 //! Input in, report out: intake, then every file, then the project link, then the report.
 
+use crate::cache::CacheOwners;
 use forge_analysis_catalog::Catalog;
 use forge_analysis_core::imports::{
     analyze_config, analyze_file_full, analyze_package, is_config_manifest, link_project, Analysis, EntryWant,
@@ -36,8 +37,8 @@ use std::time::{Duration, Instant};
 /// (`runs_command_in_use`, `deletes_files_in_use`), and `review` also follows from any medium or high
 /// finding. Also in 10: rule `decoded_text_runs`, flow sink `decoded`, reason `decoded_code_run`;
 /// rule `secrets_sent`, flow sink `sent`, reason `secrets_sent`; unresolved reason and brief reason
-/// `check_not_finished`.
-pub const REPORT_SCHEMA: u32 = 10;
+/// `check_not_finished`. 11: not-analysed kinds gain `build_cache`, which does not make a brief `incomplete`.
+pub const REPORT_SCHEMA: u32 = 11;
 
 /// Lets another thread stop a run. The run looks at it between files, so one very large file is
 /// bounded by the size limits, not by this flag.
@@ -327,6 +328,13 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
             skip_kind(&s.reason)
         };
         not_analysed.push(NotAnalysedFile { path: Quoted::new(&text), size, kind });
+    }
+
+    let owners = CacheOwners::find(snap.files());
+    for n in &mut not_analysed {
+        if n.kind == NotAnalysedKind::Archive && owners.is_build_cache(n.path.text()) {
+            n.kind = NotAnalysedKind::BuildCache;
+        }
     }
 
     let link_files: Vec<LinkFile<'_>> = analysed.iter().map(|(p, a)| LinkFile { path: p, info: &a.link }).collect();

@@ -30,7 +30,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 
 ```json
 {
-  "report_schema": 10,
+  "report_schema": 11,
   "snapshot_sha256": "<64 hex characters>",
   "verdict": "review",
   "scope": "full",
@@ -109,7 +109,7 @@ A program that does not know a verdict value must treat it as `review`.
 | `install_time_effect` | Code on the install path that spawns processes, uses the network, changes files or loads code. | yes |
 | `automatic_command` | A command a tool runs without anyone asking: an editor task set to run on folder open, an AI-agent hook or server, a dev container command, a git setting that runs a program, a compiler wrapper, a build target or SDK, a package-manager script event. | yes |
 | `auto_run_not_analysed` | Files a tool acts on by itself that were not read (build and tool files, package-manager settings). | no, `incomplete` |
-| `archive_not_opened` | Archives and packages whose contents are unseen. | no, `incomplete` |
+| `archive_not_opened` | Archives and packages whose contents are unseen. Compressed files in a build cache (`.next/cache` beside a Next project, `obj/…/compressed` beside a `.csproj`) are not opened either, but are not counted here: they are in `not_examined` and listed in the report. | no, `incomplete` |
 | `run_stopped` | The run was stopped (time budget or cancel) before every file was read. | no, `incomplete` |
 | `quick_scope` | A quick scan: code a full run would read was left unread on purpose. | no, `incomplete` |
 | `no_code_read` | Not a quick scan, and no code file was read at all, so there was nothing to find anything in. | no, `incomplete` |

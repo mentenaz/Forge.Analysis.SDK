@@ -21,7 +21,7 @@ Intake makes one exception to "ignored folders are not entered": inside a `.git`
 and the active files in `hooks` (not `*.sample`), because git runs them by itself. `.git` is still recorded once as
 ignored, so the rest of it stays counted; links are never followed; the in-memory path makes the same exception.
 Archives (`.zip`, `.tgz`, `.jar`, `.whl`, `.vsix` and more) get `NotAnalysedKind::Archive` and the brief reason
-`ArchiveNotOpened` (brief incomplete); they are **listed, not opened**.
+`ArchiveNotOpened` (brief incomplete); they are **listed, not opened**. Exception: build caches (`cache.rs`, kind `BuildCache`).
 
 Known gaps: archives are not opened (needs size, zip-bomb and path-traversal limits); content inside a file (a `plugins`
 entry in `tsconfig.json`, a key that config.rs does not list) is not read; `.git/modules` and `.git/info` are not read.

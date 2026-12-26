@@ -120,10 +120,14 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   per call and may need an index later.
 - A quadratic `Vec::contains` on nested function chains (`a=>a=>...`) was fixed in step 20. The slow test
   `long_chains_without_brackets` exercises 2 MiB chains.
-- `REPORT_SCHEMA` is 10. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
+- **Build caches** (`crates/forge-analysis/src/cache.rs`, decided by Francois, 26 Dec 2026): `.next/(dev/)cache/**.pack.gz`
+  beside a `package.json` that uses Next, and `obj/**/compressed/*.gz` beside a `.csproj`, get kind `build_cache`: listed,
+  never opened, and they do not make a brief `incomplete`. **Accepted risk:** a project can fake both and get
+  `nothing_found` over a file nobody opened. Widen the list only by decision; opening `.gz` files is the alternative.
+- `REPORT_SCHEMA` is 11. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
   the JSON changes in a way a reader could meet (a new or renamed field, a new value of a written enum, a changed
   meaning; removals always). A change that only alters what the engine finds does not bump it. Goldens change with
-  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief. 10: new finding rules; `review` follows from medium and high findings.
+  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief. 10: new finding rules; `review` follows from medium and high findings. 11: kind `build_cache`.
 - **Quick scan** (`RunOptions.scope = Scope::Quick`, CLI `--quick`/`-q`): analyses every `package.json` (any depth), the
   files its install hooks run, and what those load (followed with `FileIndex`, same resolver as the linker). Other code
   is `NotAnalysedKind::OutOfScope`; non-code keeps its usual kind. Report and brief are always incomplete under quick

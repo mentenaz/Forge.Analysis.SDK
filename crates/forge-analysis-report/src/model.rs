@@ -350,6 +350,9 @@ pub enum NotAnalysedKind {
     /// An archive or package file (`.zip`, `.tgz`, `.jar`, `.whl`, `.vsix` and the like). Its contents
     /// are not opened, so anything inside is unseen.
     Archive,
+    /// A compressed file in a build tool's own cache, beside that tool's project file. Not opened
+    /// either, but it does not decide the brief's verdict.
+    BuildCache,
     Container,
     CiWorkflow,
     NativeBinary,
