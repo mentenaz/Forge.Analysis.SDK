@@ -152,8 +152,9 @@ fn trigger_rank(t: ScriptTrigger) -> u8 {
         ScriptTrigger::OnOpen => 2,
         ScriptTrigger::OnGit => 3,
         ScriptTrigger::OnBuild => 4,
-        ScriptTrigger::Hook => 5,
-        ScriptTrigger::Manual => 6,
+        ScriptTrigger::BuildPackage => 5,
+        ScriptTrigger::Hook => 6,
+        ScriptTrigger::Manual => 7,
     }
 }
 

@@ -220,6 +220,7 @@ fn trigger_text(t: ScriptTrigger) -> &'static str {
         ScriptTrigger::OnOpen => "runs when the folder is opened or a session starts",
         ScriptTrigger::OnGit => "runs when git does a matching operation",
         ScriptTrigger::OnBuild => "runs during a build or restore",
+        ScriptTrigger::BuildPackage => "a package whose own build steps run with a build",
     }
 }
 
@@ -661,6 +662,7 @@ fn flows(w: &mut W, r: &Report) {
                     FlowSink::Callee => " (calls it)",
                     FlowSink::Decoded => " (decoded text)",
                     FlowSink::Sent => " (sends it)",
+                    FlowSink::Argument => " (as an argument of git)",
                 };
                 w.item(&format!("{}{} ← {}: {}", at_line(&f.at, &f.place), how, loc(&f.origin), oq(&f.detail)));
             }

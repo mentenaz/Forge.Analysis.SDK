@@ -27,6 +27,8 @@ pub enum RuleId {
     RunsEncodedCommand,
     MaliciousDependency,
     VulnerableDependency,
+    NetworkDataReachesArgument,
+    BuildUsesSdkPackage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -59,6 +61,8 @@ impl RuleId {
             RuleId::NetworkDataReachesCommand => "Network data can reach a command",
             RuleId::CallsServerChosenCode => "Code can call something the server chose",
             RuleId::InstallScriptRuns => "A script can run when the package is installed",
+            RuleId::NetworkDataReachesArgument => "Network data can reach an argument of a command",
+            RuleId::BuildUsesSdkPackage => "A build can run steps from a named SDK package",
             RuleId::MaliciousDependency => "A dependency version is listed as malicious",
             RuleId::VulnerableDependency => "A dependency version has a known vulnerability",
             RuleId::DownloadsAndRuns => "A command that runs by itself downloads something and runs it",
@@ -78,7 +82,10 @@ impl RuleId {
 
     pub fn category(self) -> Category {
         match self {
-            RuleId::NetworkDataReachesCode | RuleId::NetworkDataReachesCommand | RuleId::CallsServerChosenCode => {
+            RuleId::NetworkDataReachesCode
+            | RuleId::NetworkDataReachesCommand
+            | RuleId::NetworkDataReachesArgument
+            | RuleId::CallsServerChosenCode => {
                 Category::Weakness
             }
             RuleId::InstallTimeEffect | RuleId::RunsCommandInUse
@@ -91,7 +98,8 @@ impl RuleId {
             | RuleId::DownloadsAndRuns
             | RuleId::RunsEncodedCommand
             | RuleId::MaliciousDependency
-            | RuleId::VulnerableDependency => {
+            | RuleId::VulnerableDependency
+            | RuleId::BuildUsesSdkPackage => {
                 Category::SupplyChain
             }
             RuleId::CodeChosenAtRunTime => Category::Unresolved,
@@ -115,7 +123,9 @@ impl RuleId {
             | RuleId::CodeChosenAtRunTime
             | RuleId::RunsCommandInUse
             | RuleId::DeletesFilesInUse
-            | RuleId::VulnerableDependency => Severity::Low,
+            | RuleId::VulnerableDependency
+            | RuleId::NetworkDataReachesArgument
+            | RuleId::BuildUsesSdkPackage => Severity::Low,
         }
     }
 
@@ -130,13 +140,15 @@ impl RuleId {
             | RuleId::DecodedTextRuns
             | RuleId::SecretsSent
             | RuleId::DownloadsAndRuns
-            | RuleId::RunsEncodedCommand => Confidence::Medium,
+            | RuleId::RunsEncodedCommand
+            | RuleId::NetworkDataReachesArgument => Confidence::Medium,
             RuleId::InstallScriptRuns
             | RuleId::AutomaticCommand
             | RuleId::DependencyOutsideRegistry
             | RuleId::CodeChosenAtRunTime
             | RuleId::MaliciousDependency
-            | RuleId::VulnerableDependency => Confidence::High,
+            | RuleId::VulnerableDependency
+            | RuleId::BuildUsesSdkPackage => Confidence::High,
         }
     }
 
@@ -145,6 +157,7 @@ impl RuleId {
         match self {
             RuleId::NetworkDataReachesCode => cwe("94"),
             RuleId::NetworkDataReachesCommand => cwe("78"),
+            RuleId::NetworkDataReachesArgument => cwe("88"),
             RuleId::CallsServerChosenCode | RuleId::DownloadsAndRuns => cwe("494"),
             RuleId::MaliciousDependency => cwe("506"),
             _ => Vec::new(),

@@ -123,7 +123,8 @@ fn count(n: usize) -> u32 {
 pub fn brief(report: &Report) -> Brief {
     let decoded = report.flows.iter().filter(|f| f.sink == FlowSink::Decoded).count();
     let sent = report.flows.iter().filter(|f| f.sink == FlowSink::Sent).count();
-    let flows = report.flows.len() - decoded - sent;
+    let argument = report.flows.iter().filter(|f| f.sink == FlowSink::Argument).count();
+    let flows = report.flows.len() - decoded - sent - argument;
     let install_scripts = report
         .scripts
         .iter()
@@ -634,8 +635,9 @@ require(m);
         for opts in [RunOptions::default(), quick()] {
             let b = brief(&analyze_files(files.clone(), &opts).unwrap());
             assert_eq!(b.verdict, Verdict::Review, "{:?}", opts.scope);
-            // The folder-open task, the hook, the MCP server, the dev container command and the SDK.
-            assert_eq!(b.reasons.iter().find(|r| r.kind == ReasonKind::AutomaticCommand).unwrap().count, 5);
+            // The folder-open task, the hook, the MCP server and the dev container command. The SDK
+            // package is only a low finding.
+            assert_eq!(b.reasons.iter().find(|r| r.kind == ReasonKind::AutomaticCommand).unwrap().count, 4);
         }
     }
 
@@ -769,6 +771,8 @@ require(m);
             RuleId::RunsEncodedCommand,
             RuleId::MaliciousDependency,
             RuleId::VulnerableDependency,
+            RuleId::NetworkDataReachesArgument,
+            RuleId::BuildUsesSdkPackage,
         ] {
             let name = serde_json::to_value(rule).unwrap().as_str().unwrap().to_string();
             // The row also has to give the grades the code gives.

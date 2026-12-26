@@ -770,7 +770,7 @@ impl<'s> Cf<'s> {
             for s in self.effective(sdks) {
                 let version = string(&s.value).unwrap_or("");
                 // The SDK is a package; its props and targets are imported into every project.
-                self.script("msbuild-sdk", &format!("{}/{version}", s.key), s.key_start, s.value.end, ScriptTrigger::OnBuild);
+                self.script("msbuild-sdk", &format!("{}/{version}", s.key), s.key_start, s.value.end, ScriptTrigger::BuildPackage);
             }
         }
     }
@@ -786,7 +786,7 @@ impl<'s> Cf<'s> {
             if part.is_empty() || name.starts_with("microsoft.net.sdk") || name.starts_with("microsoft.build.") {
                 continue;
             }
-            self.script("msbuild-sdk", part, start, end, ScriptTrigger::OnBuild);
+            self.script("msbuild-sdk", part, start, end, ScriptTrigger::BuildPackage);
         }
     }
 
@@ -1397,7 +1397,7 @@ mod tests {
     fn msbuild_sdks_in_global_json_run_during_a_build() {
         let f = run("global.json", r#"{ /* c */ "sdk": {"version":"8.0.100"}, "msbuild-sdks": {"Example.Sdk": "1.0.0"} }"#);
         let s = scripts(&f);
-        assert_eq!(s, vec![("msbuild-sdk".to_string(), "Example.Sdk/1.0.0".to_string(), ScriptTrigger::OnBuild)]);
+        assert_eq!(s, vec![("msbuild-sdk".to_string(), "Example.Sdk/1.0.0".to_string(), ScriptTrigger::BuildPackage)]);
         // A global.json with none of it holds nothing automatic.
         assert!(run("global.json", r#"{"sdk":{"version":"8"}}"#).is_empty());
     }
@@ -1573,7 +1573,7 @@ mod tests {
 </Project>"#,
         );
         let s = scripts(&f);
-        assert!(s.iter().any(|(n, c, t)| n == "msbuild-sdk" && c == "Evil.Sdk/1.0.0" && *t == ScriptTrigger::OnBuild));
+        assert!(s.iter().any(|(n, c, t)| n == "msbuild-sdk" && c == "Evil.Sdk/1.0.0" && *t == ScriptTrigger::BuildPackage));
         assert!(s.iter().any(|(n, c, _)| n == "msbuild-sdk" && c == "Other.Sdk/2.0"));
         assert!(s.iter().any(|(n, c, _)| n == "msbuild-sdk" && c == "Third.Sdk"));
         // The SDK Microsoft ships is not reported.

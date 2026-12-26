@@ -133,14 +133,19 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   takes an `AdvisorySource`; only `forge-analysis-advisories` opens the zip. **Only a malicious package gives `review`**
   (`malicious_dependency`, high); `vulnerable_dependency` is low. The report and brief always say whether a check ran.
   Advisory descriptions are not copied into the report. Credit line: `ADVISORY_CREDIT` in the report crate (not legal advice).
+- **Graded low to cut noise** (decided by Francois, 26 Dec 2026; shown, never `review`): network data that is only a whole
+  argument of a literal `git` command in an args array with a fixed subcommand and options and no `shell`
+  (`network_data_reaches_argument`; anything else stays `data_reaches_code`); and MSBuild SDK packages named by `Sdk=` or
+  `global.json` (trigger `build_package`, rule `build_uses_sdk_package`). **Accepted:** git can misread a server's value,
+  and a hostile SDK package no longer asks for a review.
 - **Build caches** (`crates/forge-analysis/src/cache.rs`, decided by Francois, 26 Dec 2026): `.next/(dev/)cache/**.pack.gz`
   beside a `package.json` that uses Next, and `obj/**/compressed/*.gz` beside a `.csproj`, get kind `build_cache`: listed,
   never opened, and they do not make a brief `incomplete`. **Accepted risk:** a project can fake both and get
   `nothing_found` over a file nobody opened. Widen the list only by decision; opening `.gz` files is the alternative.
-- `REPORT_SCHEMA` is 13. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
+- `REPORT_SCHEMA` is 14. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
   the JSON changes in a way a reader could meet (a new or renamed field, a new value of a written enum, a changed
   meaning; removals always). A change that only alters what the engine finds does not bump it. Goldens change with
-  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief. 10: new finding rules; `review` follows from medium and high findings. 11: kind `build_cache`. 12: rules `downloads_and_runs`, `runs_encoded_command`; script items gain `fetched`. 13: `advisories` in the report and brief, fact kind `advisory`, two dependency rules.
+  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief. 10: new finding rules; `review` follows from medium and high findings. 11: kind `build_cache`. 12: rules `downloads_and_runs`, `runs_encoded_command`; script items gain `fetched`. 13: `advisories` in the report and brief, fact kind `advisory`, two dependency rules. 14: flow sink `argument`, trigger `build_package`, two low rules.
 - **Quick scan** (`RunOptions.scope = Scope::Quick`, CLI `--quick`/`-q`): analyses every `package.json` (any depth), the
   files its install hooks run, and what those load (followed with `FileIndex`, same resolver as the linker). Other code
   is `NotAnalysedKind::OutOfScope`; non-code keeps its usual kind. Report and brief are always incomplete under quick

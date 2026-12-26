@@ -65,6 +65,8 @@ pub struct FlowHit {
     /// The data is not an argument but the thing being called: `r.scan()` where `r` holds
     /// network data. What runs is decided by whoever answered the request.
     pub callee: bool,
+    /// The data is only a plain argument of a fixed `git` command, so it is not run as code.
+    pub argument: bool,
 }
 
 type Sites = BTreeMap<(u32, u32), Site>;
@@ -785,7 +787,8 @@ impl SinkFinder<'_> {
                 continue;
             }
             if let Some(origin) = origin_of_arg(self.scoping, self.sites, self.tainted, self.memo, a) {
-                self.hits.push(FlowHit { sink: at, origin, callee: false });
+                let argument = self.only_a_git_argument(args);
+                self.hits.push(FlowHit { sink: at, origin, callee: false, argument });
                 return;
             }
         }
@@ -793,6 +796,44 @@ impl SinkFinder<'_> {
 }
 
 impl SinkFinder<'_> {
+    /// `spawn('git', ['remote', 'add', 'origin', url], { cwd })`: the program, the subcommand and every
+    /// option are fixed, no shell reads the line, and the data is a whole argument. Anything else is
+    /// not recognised and stays data reaching a command. (git can still misread a server's value, so
+    /// this is graded low, not dropped.)
+    fn only_a_git_argument(&self, args: &[Argument<'_>]) -> bool {
+        const SUBCOMMANDS: [&str; 8] = ["remote", "push", "fetch", "pull", "checkout", "branch", "tag", "add"];
+        const OPTIONS: [&str; 6] = ["-u", "--set-upstream", "--tags", "--force", "-f", "--"];
+        let tainted = |a: &Argument<'_>| origin_of_arg(self.scoping, self.sites, self.tainted, self.memo, a).is_some();
+        let (program, list, rest) = match args {
+            [program, list, rest @ ..] => (program, list, rest),
+            _ => return false,
+        };
+        if !matches!(program.as_expression(), Some(Expression::StringLiteral(s)) if s.value == "git") {
+            return false;
+        }
+        let options_are_plain = match rest {
+            [] => true,
+            [options] => match options.as_expression() {
+                Some(Expression::ObjectExpression(o)) => !tainted(options) && o.properties.iter().all(|p| {
+                    matches!(p, oxc_ast::ast::ObjectPropertyKind::ObjectProperty(p)
+                        if !p.computed && p.key.static_name().is_some_and(|n| n != "shell"))
+                }),
+                _ => false,
+            },
+            _ => false,
+        };
+        let Some(Expression::ArrayExpression(list)) = list.as_expression() else { return false };
+        let subcommand = matches!(list.elements.first(), Some(oxc_ast::ast::ArrayExpressionElement::StringLiteral(s))
+            if SUBCOMMANDS.iter().any(|c| s.value == *c));
+        options_are_plain
+            && subcommand
+            && list.elements.iter().all(|e| match e {
+                oxc_ast::ast::ArrayExpressionElement::StringLiteral(s) => !s.value.starts_with('-') || OPTIONS.iter().any(|c| s.value == *c),
+                oxc_ast::ast::ArrayExpressionElement::Identifier(_) | oxc_ast::ast::ArrayExpressionElement::StaticMemberExpression(_) => true,
+                _ => false,
+            })
+    }
+
     /// Is what is being called remote code? That is: anything called on a `Code` value, and a method on a
     /// `Handle` that is not the platform's own API. Data, and objects that merely hold data, are called
     /// freely: JSON cannot hold a function, and such an object runs your own code.
@@ -815,7 +856,7 @@ impl SinkFinder<'_> {
             other => classify(self.scoping, self.sites, self.tainted, self.memo, other).filter(|t| t.kind == Kind::Code).map(|t| t.origin),
         };
         if let Some(origin) = origin {
-            self.hits.push(FlowHit { sink: it.span, origin, callee: true });
+            self.hits.push(FlowHit { sink: it.span, origin, callee: true, argument: false });
         }
     }
 }

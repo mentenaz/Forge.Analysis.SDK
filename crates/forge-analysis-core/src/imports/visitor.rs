@@ -181,7 +181,11 @@ fn analyze_parsed(file: &RelPath, source: &str, source_type: SourceType, catalog
         let detail = Quoted::new(matcher.ctx.text(hit.origin));
         let mut fact = StaticFact::new(FactKind::Flow, matcher.ctx.span(hit.sink), Some(detail));
         fact.origin = Some(matcher.ctx.span(hit.origin));
-        fact.flow_sink = Some(if hit.callee { FlowSink::Callee } else { FlowSink::Code });
+        fact.flow_sink = Some(match (hit.callee, hit.argument) {
+            (true, _) => FlowSink::Callee,
+            (false, true) => FlowSink::Argument,
+            (false, false) => FlowSink::Code,
+        });
         matcher.ctx.facts.push(fact);
     }
 

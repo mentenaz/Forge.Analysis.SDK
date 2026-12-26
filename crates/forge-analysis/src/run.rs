@@ -40,8 +40,9 @@ use std::time::{Duration, Instant};
 /// rule `secrets_sent`, flow sink `sent`, reason `secrets_sent`; unresolved reason and brief reason
 /// `check_not_finished`. 11: not-analysed kinds gain `build_cache`, which does not make a brief `incomplete`. 12: finding rules `downloads_and_runs` and `runs_encoded_command`; script items gain `fetched`.
 /// 13: the report gains `advisories`, the brief gains `advisories`, fact kind `advisory`, finding rules
-/// `malicious_dependency` and `vulnerable_dependency`.
-pub const REPORT_SCHEMA: u32 = 13;
+/// `malicious_dependency` and `vulnerable_dependency`. 14: flow sink `argument`, script trigger
+/// `build_package`, finding rules `network_data_reaches_argument` and `build_uses_sdk_package`.
+pub const REPORT_SCHEMA: u32 = 14;
 
 /// Lets another thread stop a run. The run looks at it between files, so one very large file is
 /// bounded by the size limits, not by this flag.

@@ -1,6 +1,6 @@
 {
   "header": {
-    "schema": 13,
+    "schema": 14,
     "engine": "forge-analysis 0.0.1",
     "catalog_sha256": "661ff253d0997c290715b16d7de935041072e290e1efd30a82fa0c75eed0949b",
     "snapshot_sha256": "8c9fb747ba5b2ffacf0abf5328b0a6b8728dca7a0d4c09bb9d5d29d48a5f62c7",
@@ -264,12 +264,12 @@
       "next": "review_manually"
     },
     {
-      "id": "finding:f05761bfdf8e3699",
-      "rule": "automatic_command",
+      "id": "finding:321bf319199af2ab",
+      "rule": "build_uses_sdk_package",
       "category": "supply_chain",
-      "severity": "medium",
+      "severity": "low",
       "confidence": "high",
-      "title": "A command can run without anyone asking",
+      "title": "A build can run steps from a named SDK package",
       "at": {
         "file": {
           "text": "global.json",
@@ -367,7 +367,7 @@
         "original_len": 11,
         "sha256": "f11c0c2541bcbe0b914d9e86fe3bec9d9e70a885ebbe5f788ff9b4fe562c9dfe"
       },
-      "trigger": "on_build",
+      "trigger": "build_package",
       "command": {
         "text": "Example.Sdk/1.0.0",
         "truncated": false,

@@ -337,6 +337,8 @@ pub enum FlowSink {
     Decoded,
     /// The whole environment or a credential file reaches a network send. The other direction.
     Sent,
+    /// Network data is a plain argument of a fixed `git` command: passed to it, not run as code.
+    Argument,
 }
 
 impl FactKind {
@@ -382,6 +384,9 @@ pub enum ScriptTrigger {
     /// Runs as part of a build or restore: an MSBuild SDK named in `global.json`, a Composer
     /// plugin or script event.
     OnBuild,
+    /// A build names a package (an MSBuild SDK) whose own build steps run with it. No command is
+    /// written in the project.
+    BuildPackage,
 }
 
 /// A script in `package.json`: its name (from the code, so quoted) and when it runs.
@@ -841,6 +846,7 @@ impl StaticFact {
             (None, None) if self.flow_sink == Some(FlowSink::Callee) => Some("flow:callee".to_string()),
             (None, None) if self.flow_sink == Some(FlowSink::Decoded) => Some("flow:decoded".to_string()),
             (None, None) if self.flow_sink == Some(FlowSink::Sent) => Some("flow:sent".to_string()),
+            (None, None) if self.flow_sink == Some(FlowSink::Argument) => Some("flow:argument".to_string()),
             (None, None) => None,
         };
         if let Some(n) = self.seq {

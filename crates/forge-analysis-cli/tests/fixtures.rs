@@ -301,7 +301,7 @@ fn quick_scan_of_the_dotnet_fixture_flags_the_files_msbuild_runs_by_itself() {
         assert!(r.unresolved.iter().flat_map(|g| g.items.iter()).any(|i| i.detail.as_ref().is_some_and(|d| d.text().contains("package source example"))));
         // `global.json` names an MSBuild SDK, which runs during a build, so it is read and reported.
         let sdk = r.scripts.iter().find(|s| s.name.text() == "msbuild-sdk").unwrap();
-        assert_eq!(sdk.trigger, ScriptTrigger::OnBuild);
+        assert_eq!(sdk.trigger, ScriptTrigger::BuildPackage);
         // Program.cs is not on the list: it stays an ordinary other file.
         let other = r.not_analysed.groups.iter().find(|g| g.kind == NotAnalysedKind::OtherFile).unwrap();
         assert_eq!(other.items.len(), 1);

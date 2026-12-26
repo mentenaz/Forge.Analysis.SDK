@@ -30,7 +30,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 
 ```json
 {
-  "report_schema": 13,
+  "report_schema": 14,
   "snapshot_sha256": "<64 hex characters>",
   "verdict": "review",
   "scope": "full",
@@ -86,6 +86,8 @@ text from the analysed code; the report has each finding with its place and the 
 | `runs_encoded_command` | A command that runs by itself can decode stored text and run it. | `high` | `medium` |
 | `malicious_dependency` | A locked dependency version is listed as malicious. | `high` | `high` |
 | `vulnerable_dependency` | A locked dependency version has a known vulnerability. | `low` | `high` |
+| `network_data_reaches_argument` | Network data can be passed to `git` as a plain argument. | `low` | `medium` |
+| `build_uses_sdk_package` | A build can run the build steps of an SDK package the project names. | `low` | `high` |
 
 **An empty list means only that these rules matched nothing.** A program that shows findings must never present an empty
 list as safe. A quick scan reads less, so its list can be shorter than a full scan's; its verdict already says it is

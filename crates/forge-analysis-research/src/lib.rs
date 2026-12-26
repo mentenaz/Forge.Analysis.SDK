@@ -62,6 +62,7 @@ pub fn findings(report: &Report) -> Vec<Finding> {
             FlowSink::Code => RuleId::NetworkDataReachesCode,
             FlowSink::Decoded => RuleId::DecodedTextRuns,
             FlowSink::Sent => RuleId::SecretsSent,
+            FlowSink::Argument => RuleId::NetworkDataReachesArgument,
         };
         let mut support = vec![f.id.clone()];
         if matches!(f.sink, FlowSink::Code | FlowSink::Decoded) {
@@ -81,6 +82,7 @@ pub fn findings(report: &Report) -> Vec<Finding> {
         let rule = match s.trigger {
             ScriptTrigger::Install | ScriptTrigger::Prepare => RuleId::InstallScriptRuns,
             ScriptTrigger::OnOpen | ScriptTrigger::OnGit | ScriptTrigger::OnBuild => RuleId::AutomaticCommand,
+            ScriptTrigger::BuildPackage => RuleId::BuildUsesSdkPackage,
             ScriptTrigger::Hook | ScriptTrigger::Manual => continue,
         };
         add(rule, &s.at, s.command.as_ref(), vec![s.id.clone()]);
