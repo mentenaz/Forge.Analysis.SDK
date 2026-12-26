@@ -30,7 +30,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 
 ```json
 {
-  "report_schema": 12,
+  "report_schema": 13,
   "snapshot_sha256": "<64 hex characters>",
   "verdict": "review",
   "scope": "full",
@@ -39,7 +39,8 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
   "not_examined": 7,
   "files_analysed": 0,
   "untraced": 0,
-  "findings": [ { "rule": "install_script_runs", "severity": "low", "confidence": "high", "count": 1, "in_tests": 0 } ]
+  "findings": [ { "rule": "install_script_runs", "severity": "low", "confidence": "high", "count": 1, "in_tests": 0 } ],
+  "advisories": { "checked": false, "data_date": null, "packages": 0, "not_checked": 0 }
 }
 ```
 
@@ -54,6 +55,7 @@ forge-analysis <folder> --brief --out <dir>     # also writes report.json, repor
 | `not_examined` | Files that were not read as code (documents, images, binaries, archives, build files not read yet, and in a quick scan every code file left out). It includes skipped items past the record limit, which the report counts but does not name. Always present, even when zero. |
 | `files_analysed` | Code files that were read. |
 | `untraced` | Places where static analysis cannot say what happens (a computed `require`, a call whose target is unknown). Always present, even when zero. **It does not change the verdict**: almost every real project has some, and every one is listed in the report. Read it as a size: 3 and 300,000 are different projects. |
+| `advisories` | Whether dependency versions from `package-lock.json` were compared with advisory data: `checked`, `data_date` (`YYYY-MM-DD` or null), `packages`, and `not_checked` (lockfiles that were not compared). With `checked` false, nothing is known about the dependencies. |
 | `findings` | What fixed rules concluded, one entry per rule that matched, most severe first. Always present, possibly empty. A `medium` or `high` entry gives `review`; `low` ones do not change the verdict. See below. |
 
 ## Findings
@@ -82,6 +84,8 @@ text from the analysed code; the report has each finding with its place and the 
 | `secrets_sent` | The whole environment or a credential file can be sent over the network. | `medium` | `medium` |
 | `downloads_and_runs` | A command that runs by itself can download something and run it. | `high` | `medium` |
 | `runs_encoded_command` | A command that runs by itself can decode stored text and run it. | `high` | `medium` |
+| `malicious_dependency` | A locked dependency version is listed as malicious. | `high` | `high` |
+| `vulnerable_dependency` | A locked dependency version has a known vulnerability. | `low` | `high` |
 
 **An empty list means only that these rules matched nothing.** A program that shows findings must never present an empty
 list as safe. A quick scan reads less, so its list can be shorter than a full scan's; its verdict already says it is

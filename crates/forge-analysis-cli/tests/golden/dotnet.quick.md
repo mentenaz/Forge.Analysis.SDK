@@ -1,7 +1,7 @@
 # Forge analysis report
 
 - Engine: `forge-analysis 0.0.1`
-- Schema: 12
+- Schema: 13
 - Mode: static only (no code was run)
 - Scope: quick (only files that run by themselves; everything else is counted as not examined)
 - Snapshot: `8c9fb747ba5b2ffacf0abf5328b0a6b8728dca7a0d4c09bb9d5d29d48a5f62c7`
@@ -48,7 +48,7 @@ What was analysed, whether the picture is complete, and one count for everything
 - Cross-file links made: 0
 - Unresolved facts not listed as open because their call was followed to its source: 0
 - Facts found: 4
-- Facts by kind: 0 entry, 0 import, 0 call, 0 effect, 0 timer, 2 script, 0 dependency, 2 unresolved, 0 flow
+- Facts by kind: 0 entry, 0 import, 0 call, 0 effect, 0 timer, 2 script, 0 dependency, 2 unresolved, 0 flow, 0 advisory
 
 [Back to the index](#index)
 
@@ -152,6 +152,7 @@ Every command a project file asks a tool or package manager to run (package.json
 Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.
 
 None found.
+- Advisories: not checked. No advisory data was given, so nothing is known about known-bad versions.
 
 [Back to the index](#index)
 

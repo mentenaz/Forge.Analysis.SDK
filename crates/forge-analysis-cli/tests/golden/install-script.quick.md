@@ -1,7 +1,7 @@
 # Forge analysis report
 
 - Engine: `forge-analysis 0.0.1`
-- Schema: 12
+- Schema: 13
 - Mode: static only (no code was run)
 - Scope: quick (only files that run by themselves; everything else is counted as not examined)
 - Snapshot: `21640997110fe94a814caf659f927b541631e8a6969533c39f962f6461898070`
@@ -48,7 +48,7 @@ What was analysed, whether the picture is complete, and one count for everything
 - Cross-file links made: 0
 - Unresolved facts not listed as open because their call was followed to its source: 0
 - Facts found: 21
-- Facts by kind: 0 entry, 1 import, 5 call, 4 effect, 1 timer, 2 script, 4 dependency, 3 unresolved, 1 flow
+- Facts by kind: 0 entry, 1 import, 5 call, 4 effect, 1 timer, 2 script, 4 dependency, 3 unresolved, 1 flow, 0 advisory
 
 [Back to the index](#index)
 
@@ -219,6 +219,8 @@ Every declared dependency with where its code comes from: registry, git, URL, lo
 ### devDependencies (1)
 
 - `tool` `1.2.3`: package registry (at `package.json:15`)
+
+- Advisories: not checked. No advisory data was given, so nothing is known about known-bad versions.
 
 [Back to the index](#index)
 

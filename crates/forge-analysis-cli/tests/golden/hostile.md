@@ -1,7 +1,7 @@
 # Forge analysis report
 
 - Engine: `forge-analysis 0.0.1`
-- Schema: 12
+- Schema: 13
 - Mode: static only (no code was run)
 - Scope: full (every file we can read as code)
 - Snapshot: `9ce6978007195f638eeee5bbb73f818d77aa1370dbd1aa0b2d698984b2b370ce`
@@ -49,7 +49,7 @@ What was analysed, whether the picture is complete, and one count for everything
 - Unresolved facts not listed as open because their call was followed to its source: 0
 - Note: 4 of 5 functions are not reached from any entry point by a call, a callback or a name used as a value we could follow. They are listed in the function index and their facts are reported, but nothing says they run.
 - Facts found: 21
-- Facts by kind: 0 entry, 6 import, 4 call, 4 effect, 0 timer, 2 script, 2 dependency, 3 unresolved, 0 flow
+- Facts by kind: 0 entry, 6 import, 4 call, 4 effect, 0 timer, 2 script, 2 dependency, 3 unresolved, 0 flow, 0 advisory
 
 [Back to the index](#index)
 
@@ -186,6 +186,8 @@ Every declared dependency with where its code comes from: registry, git, URL, lo
 
 - `[click](http://evil.example)` `</details> # pwned`: package registry (at `package.json:8`)
 - `normal` `^1.0.0`: package registry (at `package.json:9`)
+
+- Advisories: not checked. No advisory data was given, so nothing is known about known-bad versions.
 
 [Back to the index](#index)
 

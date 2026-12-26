@@ -21,6 +21,8 @@ pub struct ReportInput<'a> {
     /// Facts from `package.json` files (scripts, dependencies, parse failures, shell commands).
     pub package_facts: &'a [StaticFact],
     pub not_analysed: &'a [NotAnalysedFile],
+    /// What the advisory check looked at. Its matches are `Advisory` facts in `package_facts`.
+    pub advisories: &'a AdvisoryCheck,
     pub unrecorded_skips: u64,
 }
 
@@ -76,7 +78,7 @@ pub fn classify_path(path: &str) -> NotAnalysedKind {
     }
 }
 
-const FACT_KINDS: [FactKind; 9] = [
+const FACT_KINDS: [FactKind; 10] = [
     FactKind::Entry,
     FactKind::Import,
     FactKind::Call,
@@ -86,6 +88,7 @@ const FACT_KINDS: [FactKind; 9] = [
     FactKind::Dependency,
     FactKind::Unresolved,
     FactKind::Flow,
+    FactKind::Advisory,
 ];
 
 /// Most worrying first.
@@ -285,6 +288,7 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
     let mut flows: Vec<FlowItem> = Vec::new();
     let mut scripts: Vec<ScriptItem> = Vec::new();
     let mut dependencies: Vec<DependencyItem> = Vec::new();
+    let mut advisory_items: BTreeMap<(String, String), AdvisoryItem> = BTreeMap::new();
     let mut unresolved: BTreeMap<u8, (UnresolvedReason, Vec<UnresolvedItem>)> = BTreeMap::new();
     let mut shell: Vec<&StaticFact> = Vec::new();
     let mut package_map: BTreeMap<(String, String), (Quoted, Vec<UnresolvedItem>)> = BTreeMap::new();
@@ -327,6 +331,15 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
                         fetched: s.fetched,
                         unfollowed: Vec::new(),
                     });
+                }
+            }
+            FactKind::Advisory => {
+                if let Some(a) = &f.advisory {
+                    let key = (a.name.text().to_string(), a.version.text().to_string());
+                    let item = advisory_items
+                        .entry(key)
+                        .or_insert_with(|| AdvisoryItem { detail: f.detail().cloned(), info: a.clone(), places: Vec::new() });
+                    item.places.push(AdvisoryPlace { id: f.id().clone(), at: f.at().clone() });
                 }
             }
             FactKind::Dependency => {
@@ -662,6 +675,11 @@ pub fn build(input: &ReportInput<'_>) -> Result<Report, BuildError> {
         flows,
         scripts,
         dependencies,
+        advisories: AdvisorySection {
+            check: input.advisories.clone(),
+            credit: input.advisories.checked.then_some(ADVISORY_CREDIT),
+            items: advisory_items.into_values().collect(),
+        },
         unresolved: unresolved_groups,
         unlinked: unlinked_groups,
         package_calls,
@@ -691,6 +709,7 @@ impl Report {
         self.flows.iter().for_each(|f| add(&f.id));
         self.scripts.iter().for_each(|x| add(&x.id));
         self.dependencies.iter().for_each(|d| add(&d.id));
+        self.advisories.items.iter().flat_map(|d| &d.places).for_each(|p| add(&p.id));
         self.unresolved.iter().flat_map(|g| &g.items).for_each(|i| add(&i.id));
         self.package_calls.iter().flat_map(|g| &g.items).for_each(|i| add(&i.id));
         self.functions.functions.iter().flat_map(|f| &f.facts).for_each(&mut add);

@@ -1,5 +1,6 @@
 //! Input in, report out: intake, then every file, then the project link, then the report.
 
+use crate::advisories::{check_advisories, AdvisorySource};
 use crate::cache::CacheOwners;
 use forge_analysis_catalog::Catalog;
 use forge_analysis_core::imports::{
@@ -38,7 +39,9 @@ use std::time::{Duration, Instant};
 /// finding. Also in 10: rule `decoded_text_runs`, flow sink `decoded`, reason `decoded_code_run`;
 /// rule `secrets_sent`, flow sink `sent`, reason `secrets_sent`; unresolved reason and brief reason
 /// `check_not_finished`. 11: not-analysed kinds gain `build_cache`, which does not make a brief `incomplete`. 12: finding rules `downloads_and_runs` and `runs_encoded_command`; script items gain `fetched`.
-pub const REPORT_SCHEMA: u32 = 12;
+/// 13: the report gains `advisories`, the brief gains `advisories`, fact kind `advisory`, finding rules
+/// `malicious_dependency` and `vulnerable_dependency`.
+pub const REPORT_SCHEMA: u32 = 13;
 
 /// Lets another thread stop a run. The run looks at it between files, so one very large file is
 /// bounded by the size limits, not by this flag.
@@ -57,6 +60,9 @@ pub struct RunOptions {
     /// `is_auto_run_code`), and what all of those load. Every other file is counted as not examined,
     /// and build and tool files we cannot read yet are listed as `AutoRunConfig`.
     pub scope: Scope,
+    /// Advisory data to compare lockfile versions with. None: dependencies are not checked, and the
+    /// report says so.
+    pub advisories: Option<Arc<dyn AdvisorySource>>,
 }
 
 impl RunOptions {
@@ -74,6 +80,8 @@ impl RunOptions {
 pub enum RunError {
     Intake(IntakeError),
     Report(BuildError),
+    /// Advisory data was asked for and could not be used. No report: a check must not be silently absent.
+    Advisories(String),
 }
 
 impl std::fmt::Display for RunError {
@@ -82,6 +90,7 @@ impl std::fmt::Display for RunError {
             RunError::Intake(IntakeError::Root(why)) => write!(f, "cannot open the folder: {why}"),
             RunError::Intake(IntakeError::NotADirectory) => write!(f, "that path is not a folder"),
             RunError::Report(e) => write!(f, "internal error while building the report: {e}"),
+            RunError::Advisories(why) => write!(f, "cannot use the advisory data: {why}"),
         }
     }
 }
@@ -342,6 +351,9 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
     let inputs: Vec<FileInput<'_>> =
         analysed.iter().map(|(_, a)| FileInput { facts: &a.file.facts, summaries: &a.summaries }).collect();
 
+    let advisories = check_advisories(snap, opts.advisories.as_deref()).map_err(RunError::Advisories)?;
+    package_facts.extend(advisories.facts);
+
     let header = Header {
         schema: REPORT_SCHEMA,
         engine: format!("forge-analysis {}", env!("CARGO_PKG_VERSION")),
@@ -356,6 +368,7 @@ pub fn analyze_snapshot(snap: &Snapshot, opts: &RunOptions, started: Instant) ->
         files: &inputs,
         package_facts: &package_facts,
         not_analysed: &not_analysed,
+        advisories: &advisories.check,
         unrecorded_skips: snap.skipped_dropped(),
     })
     .map_err(RunError::Report)?;

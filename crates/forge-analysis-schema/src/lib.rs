@@ -224,6 +224,8 @@ pub enum ValidationError {
     UnfollowedSitesMismatch,
     ScriptMismatch,
     DependencyMismatch,
+    /// `advisory` present on a fact that is not `Advisory`, or missing on one that is.
+    AdvisoryMismatch,
     /// A `module` on a fact that is not `Unresolved`.
     ModuleOnNonUnresolved,
 }
@@ -305,6 +307,21 @@ pub enum FactKind {
     /// Data from a source (the network) may reach a sink (code or a command).
     /// Located at the sink; `StaticFact::origin` is where the data came from.
     Flow,
+    /// A package version in a lockfile that the advisory data lists.
+    Advisory,
+}
+
+/// Only on `Advisory` facts, one for each place a listed package version is locked. The name and
+/// version come from the lockfile; the advisory ids come from the advisory data, which is outside
+/// text too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AdvisoryInfo {
+    pub name: Quoted,
+    pub version: Quoted,
+    /// Every advisory that covers this version, in order.
+    pub ids: Vec<Quoted>,
+    /// True when any of them lists it as malicious.
+    pub malicious: bool,
 }
 
 /// What a `Flow` fact's data reaches.
@@ -334,6 +351,7 @@ impl FactKind {
             FactKind::Dependency => "dependency",
             FactKind::Unresolved => "unresolved",
             FactKind::Flow => "flow",
+            FactKind::Advisory => "advisory",
         }
     }
 }
@@ -745,6 +763,8 @@ pub struct StaticFact {
     pub module: Option<Quoted>,
     /// Only on `Dependency` facts.
     pub dependency: Option<DependencyInfo>,
+    /// Only on `Advisory` facts.
+    pub advisory: Option<AdvisoryInfo>,
     /// Set only when two facts would otherwise be identical (same kind, place, detail and
     /// reason: two `echo` commands in one script value). The n-th repeat gets n. Part of the
     /// ID, so every fact stays its own fact. See `number_repeats`.
@@ -805,6 +825,7 @@ impl StaticFact {
             script: None,
             module: None,
             dependency: None,
+            advisory: None,
             seq: None,
         }
     }
@@ -861,6 +882,9 @@ impl StaticFact {
         }
         if (self.kind == FactKind::LifecycleScript) != self.script.is_some() {
             errors.push(ValidationError::ScriptMismatch);
+        }
+        if (self.kind == FactKind::Advisory) != self.advisory.is_some() {
+            errors.push(ValidationError::AdvisoryMismatch);
         }
         if (self.kind == FactKind::Dependency) != self.dependency.is_some() {
             errors.push(ValidationError::DependencyMismatch);

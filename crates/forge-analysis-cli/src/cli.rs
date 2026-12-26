@@ -1,11 +1,14 @@
 //! Argument handling, the summary and the two output files.
 
-use crate::pipeline::{analyze_folder_scoped, RunError};
+use crate::pipeline::analyze_folder_with;
+use forge_analysis::AdvisorySource;
+use forge_analysis_advisories::OsvZip;
 use forge_analysis_intake::Options;
 use forge_analysis_report::{to_json, to_markdown_parts, Completeness, Report, FUNCTIONS_FILE};
 use forge_analysis_schema::Scope;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// The run finished (whatever the report's status says: incomplete is the normal result).
 pub const EXIT_OK: i32 = 0;
@@ -20,7 +23,7 @@ pub const EXIT_CANNOT_WRITE: i32 = 4;
 pub enum Command {
     Help,
     Version,
-    Run { folder: PathBuf, out: Option<PathBuf>, quick: bool, brief: bool },
+    Run { folder: PathBuf, out: Option<PathBuf>, quick: bool, brief: bool, advisories: Option<PathBuf> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,7 +46,7 @@ impl std::fmt::Display for ParseError {
 }
 
 pub fn usage() -> String {
-    "Usage: forge-analysis <folder> [--quick] [--brief] [--out <dir>]\n\
+    "Usage: forge-analysis <folder> [--quick] [--brief] [--out <dir>] [--advisories <zip>]\n\
      \n\
      Reads <folder> and reports what its code does, without running any of it.\n\
      \n\
@@ -56,6 +59,9 @@ pub fn usage() -> String {
      \x20                   quick scan is always reported as incomplete.\n\
      \x20 -b, --brief      print only the brief (verdict and reasons) as one line of JSON on stdout;\n\
      \x20                   messages go to stderr. With --out, brief.json is written too. See docs/brief-contract.md\n\
+     \x20 -a, --advisories <zip>\n\
+     \x20                   compare package-lock.json versions with the OSV npm download\n\
+     \x20                   (npm/all.zip). Without it dependencies are not checked.\n\
      \x20 -h, --help        show this help\n\
      \x20 -V, --version     show the version\n\
      \n\
@@ -69,6 +75,7 @@ pub fn parse_args(args: &[String]) -> Result<Command, ParseError> {
     let mut out: Option<PathBuf> = None;
     let mut quick = false;
     let mut brief = false;
+    let mut advisories: Option<PathBuf> = None;
     let mut only_positional = false;
     let mut i = 0;
     while i < args.len() {
@@ -93,6 +100,17 @@ pub fn parse_args(args: &[String]) -> Result<Command, ParseError> {
                 }
                 None => return Err(ParseError::MissingValue(a.clone())),
             },
+            "-a" | "--advisories" => match args.get(i) {
+                Some(v) => {
+                    advisories = Some(PathBuf::from(v));
+                    i += 1;
+                }
+                None => return Err(ParseError::MissingValue(a.clone())),
+            },
+            other if other.starts_with("--advisories=") => match &other["--advisories=".len()..] {
+                "" => return Err(ParseError::MissingValue("--advisories".to_string())),
+                v => advisories = Some(PathBuf::from(v)),
+            },
             other => match other.strip_prefix("--out=") {
                 Some("") => return Err(ParseError::MissingValue("--out".to_string())),
                 Some(v) => out = Some(PathBuf::from(v)),
@@ -101,7 +119,7 @@ pub fn parse_args(args: &[String]) -> Result<Command, ParseError> {
         }
     }
     match folder {
-        Some(folder) => Ok(Command::Run { folder, out, quick, brief }),
+        Some(folder) => Ok(Command::Run { folder, out, quick, brief, advisories }),
         None => Err(ParseError::NoFolder),
     }
 }
@@ -145,6 +163,18 @@ pub fn summary(r: &Report) -> String {
         "Files analysed: {}   not analysed: {}   functions: {}   facts: {}\n",
         o.files_analysed, o.files_not_analysed, o.functions, o.facts
     ));
+    let a = &r.advisories;
+    if a.check.checked {
+        s.push_str(&format!(
+            "Advisories: {} package versions compared, data dated {}, {} of them listed, {} lockfiles not checked\n",
+            a.check.packages,
+            a.check.data_date.as_ref().map_or("unknown", |d| d.text()),
+            a.items.len(),
+            a.check.not_checked.len()
+        ));
+    } else {
+        s.push_str("Advisories: not checked (no --advisories file)\n");
+    }
     match o.completeness {
         Completeness::Complete => s.push_str("Status: complete. Nothing was left unseen.\n"),
         Completeness::Incomplete => {
@@ -171,16 +201,18 @@ pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
             let _ = writeln!(out, "forge-analysis {}", env!("CARGO_PKG_VERSION"));
             EXIT_OK
         }
-        Ok(Command::Run { folder, out: out_dir, quick, brief }) => {
+        Ok(Command::Run { folder, out: out_dir, quick, brief, advisories }) => {
             if let Some(o) = &out_dir {
                 if out_is_inside(&folder, o) {
                     let _ = writeln!(err, "error: the output folder is inside the analysed folder; choose one outside it");
                     return EXIT_USAGE;
                 }
             }
-            let report = match analyze_folder_scoped(&folder, &Options::default(), if quick { Scope::Quick } else { Scope::Full }) {
+            let source = advisories.map(|p| Arc::new(OsvZip(p)) as Arc<dyn AdvisorySource>);
+            let scope = if quick { Scope::Quick } else { Scope::Full };
+            let report = match analyze_folder_with(&folder, &Options::default(), scope, source) {
                 Ok(r) => r,
-                Err(e @ RunError::Intake(_)) | Err(e @ RunError::Report(_)) => {
+                Err(e) => {
                     let _ = writeln!(err, "error: {e}");
                     return EXIT_CANNOT_RUN;
                 }

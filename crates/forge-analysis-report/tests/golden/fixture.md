@@ -49,7 +49,7 @@ What was analysed, whether the picture is complete, and one count for everything
 - Unresolved facts not listed as open because their call was followed to its source: 0
 - Note: 1 of 3 functions are not reached from any entry point by a call, a callback or a name used as a value we could follow. They are listed in the function index and their facts are reported, but nothing says they run.
 - Facts found: 13
-- Facts by kind: 0 entry, 1 import, 1 call, 3 effect, 1 timer, 1 script, 2 dependency, 3 unresolved, 1 flow
+- Facts by kind: 0 entry, 1 import, 1 call, 3 effect, 1 timer, 1 script, 2 dependency, 3 unresolved, 1 flow, 0 advisory
 
 [Back to the index](#index)
 
@@ -169,6 +169,8 @@ Every declared dependency with where its code comes from: registry, git, URL, lo
 
 - `lodash` `1`: package registry (at `package.json:8`)
 - `mine` `1`: local path (at `package.json:8`)
+
+- Advisories: not checked. No advisory data was given, so nothing is known about known-bad versions.
 
 [Back to the index](#index)
 

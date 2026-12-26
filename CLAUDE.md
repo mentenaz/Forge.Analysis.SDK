@@ -37,6 +37,7 @@ It still lacks steps 9 to 20 and a "Legal and notices" section.
 | `forge-analysis-intake` | Folder or in-memory files in, hashed read-only snapshot out. Size, count and depth limits, skip reasons. `snapshot` for a folder, `snapshot_from_memory` for `MemFile`s. |
 | `forge-analysis-core` | The analysis: parsing with oxc, `imports/` (visitor, call graph, flow, linker, package.json). Pure: no process, network or file access. |
 | `forge-analysis-report` | Builds the 12-section report model, then JSON and Markdown. Never drops an item: long sections are grouped. |
+| `forge-analysis-advisories` | Reads OSV's npm download from a local zip and matches locked versions. No network. |
 | `forge-analysis-research` | The findings layer: fixed rules over a built report. Pure. `findings(&Report)`. |
 | `forge-analysis` | **The library.** `analyze_folder`, `analyze_files`, `analyze_snapshot`, `RunOptions` (limits, time budget, cancel flag), `brief`. Owns `REPORT_SCHEMA`. |
 | `forge-analysis-cli` | Command line over the library (`--quick`, `--brief`, `--out`). `analyze_folder` is a thin wrapper kept for the tests. |
@@ -126,14 +127,20 @@ limits, not by the flag. Files not reached are reported as `NotAnalysedKind::Sto
   inside a `.sh`/`.ps1` file, unpack-then-run, a file saved by one script and run by another, an MSBuild `DownloadFile`
   followed by `Exec`, tools not on the lists. **Decided by Francois:** `npx <package>` and a download that is never run
   get no flag of their own.
+- **Advisories** (decided by Francois, 26 Dec 2026): only with `--advisories <npm/all.zip>`, a copy of OSV's npm data the
+  user downloads. No connection is made; the online lookup was rejected because it sends package names out. Lockfiles:
+  `package-lock.json` and `npm-shrinkwrap.json` (`imports/lockfile.rs`); other kinds are listed as not checked. The library
+  takes an `AdvisorySource`; only `forge-analysis-advisories` opens the zip. **Only a malicious package gives `review`**
+  (`malicious_dependency`, high); `vulnerable_dependency` is low. The report and brief always say whether a check ran.
+  Advisory descriptions are not copied into the report. Credit line: `ADVISORY_CREDIT` in the report crate (not legal advice).
 - **Build caches** (`crates/forge-analysis/src/cache.rs`, decided by Francois, 26 Dec 2026): `.next/(dev/)cache/**.pack.gz`
   beside a `package.json` that uses Next, and `obj/**/compressed/*.gz` beside a `.csproj`, get kind `build_cache`: listed,
   never opened, and they do not make a brief `incomplete`. **Accepted risk:** a project can fake both and get
   `nothing_found` over a file nobody opened. Widen the list only by decision; opening `.gz` files is the alternative.
-- `REPORT_SCHEMA` is 12. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
+- `REPORT_SCHEMA` is 13. **Bump rule** (also in the doc comment in `crates/forge-analysis/src/run.rs`): bump it when
   the JSON changes in a way a reader could meet (a new or renamed field, a new value of a written enum, a changed
   meaning; removals always). A change that only alters what the engine finds does not bump it. Goldens change with
-  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief. 10: new finding rules; `review` follows from medium and high findings. 11: kind `build_cache`. 12: rules `downloads_and_runs`, `runs_encoded_command`; script items gain `fetched`.
+  every bump and the commit says so. 1: first shape. 2: header `scope`, kind `out_of_scope`. 3: kind `auto_run_config`. 4: kind `archive`. 5: script triggers `on_open`, `on_git`, `on_build`. 6: the report's fixed `notice`. 7: the brief's `untraced` count and reasons `no_code_read`, `entry_point_missing`. 8: `functions.untraced_by_callee[].sites` removed (a copy of each function's `untraced_calls`), replaced by `functions` and `files` counts. 9: `findings` in the report (new section 2, later ones renumbered) and in the brief. 10: new finding rules; `review` follows from medium and high findings. 11: kind `build_cache`. 12: rules `downloads_and_runs`, `runs_encoded_command`; script items gain `fetched`. 13: `advisories` in the report and brief, fact kind `advisory`, two dependency rules.
 - **Quick scan** (`RunOptions.scope = Scope::Quick`, CLI `--quick`/`-q`): analyses every `package.json` (any depth), the
   files its install hooks run, and what those load (followed with `FileIndex`, same resolver as the linker). Other code
   is `NotAnalysedKind::OutOfScope`; non-code keeps its usual kind. Report and brief are always incomplete under quick

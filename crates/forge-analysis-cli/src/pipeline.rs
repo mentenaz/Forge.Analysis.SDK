@@ -14,6 +14,16 @@ pub fn analyze_folder(root: &Path, opts: &Options) -> Result<Report, RunError> {
     analyze_folder_scoped(root, opts, Scope::Full)
 }
 
+/// The command line's run: folder, scope and optional advisory data.
+pub fn analyze_folder_with(
+    root: &Path,
+    opts: &Options,
+    scope: Scope,
+    advisories: Option<std::sync::Arc<dyn forge_analysis::AdvisorySource>>,
+) -> Result<Report, RunError> {
+    forge_analysis::analyze_folder(root, &RunOptions { limits: opts.clone(), scope, advisories, ..RunOptions::default() })
+}
+
 /// The same, with a scope: `Quick` reads only the files that run by themselves.
 pub fn analyze_folder_scoped(root: &Path, opts: &Options, scope: Scope) -> Result<Report, RunError> {
     forge_analysis::analyze_folder(root, &RunOptions { limits: opts.clone(), scope, ..RunOptions::default() })

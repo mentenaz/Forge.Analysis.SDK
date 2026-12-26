@@ -36,17 +36,17 @@ fn fixture(name: &str) -> String {
 
 #[test]
 fn arguments_are_parsed() {
-    let run = |f: &str, o: Option<&str>| Command::Run { folder: PathBuf::from(f), out: o.map(PathBuf::from), quick: false, brief: false };
+    let run = |f: &str, o: Option<&str>| Command::Run { folder: PathBuf::from(f), out: o.map(PathBuf::from), quick: false, brief: false, advisories: None };
     assert_eq!(parse_args(&args(&["a"])), Ok(run("a", None)));
     assert_eq!(parse_args(&args(&["a", "--out", "o"])), Ok(run("a", Some("o"))));
     assert_eq!(parse_args(&args(&["--out", "o", "a"])), Ok(run("a", Some("o"))));
     assert_eq!(parse_args(&args(&["-o", "o", "a"])), Ok(run("a", Some("o"))));
     assert_eq!(parse_args(&args(&["a", "--out=o"])), Ok(run("a", Some("o"))));
     assert_eq!(parse_args(&args(&["--", "-odd-name"])), Ok(run("-odd-name", None)));
-    let quick = Command::Run { folder: PathBuf::from("a"), out: None, quick: true, brief: false };
+    let quick = Command::Run { folder: PathBuf::from("a"), out: None, quick: true, brief: false, advisories: None };
     assert_eq!(parse_args(&args(&["a", "--quick"])), Ok(quick.clone()));
     assert_eq!(parse_args(&args(&["-q", "a"])), Ok(quick));
-    let brief = Command::Run { folder: PathBuf::from("a"), out: None, quick: true, brief: true };
+    let brief = Command::Run { folder: PathBuf::from("a"), out: None, quick: true, brief: true, advisories: None };
     assert_eq!(parse_args(&args(&["a", "-q", "--brief"])), Ok(brief.clone()));
     assert_eq!(parse_args(&args(&["-b", "-q", "a"])), Ok(brief));
     assert_eq!(parse_args(&args(&["-h"])), Ok(Command::Help));
@@ -148,7 +148,7 @@ fn brief_prints_only_one_line_of_json_and_writes_brief_json() {
     assert_eq!(v["verdict"], "review");
     assert_eq!(v["scope"], "full");
     assert_eq!(v["complete"], false);
-    assert_eq!(v["report_schema"], 12);
+    assert_eq!(v["report_schema"], 13);
     let hash = v["snapshot_sha256"].as_str().unwrap();
     assert!(hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit()), "{hash}");
     let kinds: Vec<&str> = v["reasons"].as_array().unwrap().iter().map(|r| r["kind"].as_str().unwrap()).collect();
@@ -209,7 +209,7 @@ fn with_out_it_writes_both_reports_and_creates_the_folder() {
     assert!(out.contains("Report written to"));
     let json = std::fs::read_to_string(dest.join("report.json")).unwrap();
     let v: serde_json::Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(v["header"]["schema"], 12);
+    assert_eq!(v["header"]["schema"], 13);
     // Every report carries the fixed notice, in the JSON and in the Markdown.
     assert_eq!(v["notice"], forge_analysis_report::NOTICE);
     assert_eq!(v["header"]["mode"], "static_only");

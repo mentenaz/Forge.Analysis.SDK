@@ -258,6 +258,7 @@ fn kind_word(k: FactKind) -> &'static str {
         FactKind::Dependency => "dependency",
         FactKind::Unresolved => "unresolved",
         FactKind::Flow => "flow",
+        FactKind::Advisory => "advisory",
     }
 }
 
@@ -700,7 +701,44 @@ fn dependencies(w: &mut W, r: &Report) {
             }
         });
     }
+    advisories(w, r);
     w.back();
+}
+
+/// Says whether dependencies were compared with advisory data, and lists what matched.
+fn advisories(w: &mut W, r: &Report) {
+    let a = &r.advisories;
+    if !a.check.checked {
+        w.item("Advisories: not checked. No advisory data was given, so nothing is known about known-bad versions.");
+        return;
+    }
+    w.item(&format!(
+        "Advisories: {} package versions from {} lockfiles compared, data dated {}; {} lockfile entries had no registry version and {} advisory records could not be read. No match does not mean a dependency is safe.",
+        a.check.packages,
+        a.check.lockfiles.len(),
+        a.check.data_date.as_ref().map_or_else(|| "unknown".to_string(), q),
+        a.check.entries_skipped,
+        a.check.records_unreadable
+    ));
+    for path in &a.check.not_checked {
+        w.item(&format!("Lockfile not checked: {}", q(path)));
+    }
+    for (title, malicious) in [("Listed as malicious", true), ("Known vulnerabilities", false)] {
+        let items: Vec<_> = a.items.iter().filter(|i| i.info.malicious == malicious).collect();
+        if items.is_empty() {
+            continue;
+        }
+        w.group(title, "", items.len(), |w| {
+            for i in &items {
+                let ids: Vec<String> = i.info.ids.iter().map(q).collect();
+                let places: Vec<String> = i.places.iter().map(|p| loc(&p.at)).collect();
+                w.item(&format!("{} {}: {} (at {})", q(&i.info.name), q(&i.info.version), ids.join(", "), places.join(", ")));
+            }
+        });
+    }
+    if let Some(credit) = a.credit {
+        w.item(credit);
+    }
 }
 
 fn unresolved(w: &mut W, r: &Report) {

@@ -25,6 +25,8 @@ pub enum RuleId {
     SecretsSent,
     DownloadsAndRuns,
     RunsEncodedCommand,
+    MaliciousDependency,
+    VulnerableDependency,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -57,6 +59,8 @@ impl RuleId {
             RuleId::NetworkDataReachesCommand => "Network data can reach a command",
             RuleId::CallsServerChosenCode => "Code can call something the server chose",
             RuleId::InstallScriptRuns => "A script can run when the package is installed",
+            RuleId::MaliciousDependency => "A dependency version is listed as malicious",
+            RuleId::VulnerableDependency => "A dependency version has a known vulnerability",
             RuleId::DownloadsAndRuns => "A command that runs by itself downloads something and runs it",
             RuleId::RunsEncodedCommand => "A command that runs by itself runs stored encoded text",
             RuleId::InstallTimeEffect => {
@@ -85,7 +89,9 @@ impl RuleId {
             | RuleId::AutomaticCommand
             | RuleId::DependencyOutsideRegistry
             | RuleId::DownloadsAndRuns
-            | RuleId::RunsEncodedCommand => {
+            | RuleId::RunsEncodedCommand
+            | RuleId::MaliciousDependency
+            | RuleId::VulnerableDependency => {
                 Category::SupplyChain
             }
             RuleId::CodeChosenAtRunTime => Category::Unresolved,
@@ -98,7 +104,8 @@ impl RuleId {
             | RuleId::NetworkDataReachesCommand
             | RuleId::CallsServerChosenCode
             | RuleId::DownloadsAndRuns
-            | RuleId::RunsEncodedCommand => Severity::High,
+            | RuleId::RunsEncodedCommand
+            | RuleId::MaliciousDependency => Severity::High,
             RuleId::InstallTimeEffect
             | RuleId::AutomaticCommand
             | RuleId::DecodedTextRuns
@@ -107,7 +114,8 @@ impl RuleId {
             | RuleId::DependencyOutsideRegistry
             | RuleId::CodeChosenAtRunTime
             | RuleId::RunsCommandInUse
-            | RuleId::DeletesFilesInUse => Severity::Low,
+            | RuleId::DeletesFilesInUse
+            | RuleId::VulnerableDependency => Severity::Low,
         }
     }
 
@@ -126,7 +134,9 @@ impl RuleId {
             RuleId::InstallScriptRuns
             | RuleId::AutomaticCommand
             | RuleId::DependencyOutsideRegistry
-            | RuleId::CodeChosenAtRunTime => Confidence::High,
+            | RuleId::CodeChosenAtRunTime
+            | RuleId::MaliciousDependency
+            | RuleId::VulnerableDependency => Confidence::High,
         }
     }
 
@@ -136,6 +146,7 @@ impl RuleId {
             RuleId::NetworkDataReachesCode => cwe("94"),
             RuleId::NetworkDataReachesCommand => cwe("78"),
             RuleId::CallsServerChosenCode | RuleId::DownloadsAndRuns => cwe("494"),
+            RuleId::MaliciousDependency => cwe("506"),
             _ => Vec::new(),
         }
     }

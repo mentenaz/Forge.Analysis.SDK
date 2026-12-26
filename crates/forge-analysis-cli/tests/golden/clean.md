@@ -1,7 +1,7 @@
 # Forge analysis report
 
 - Engine: `forge-analysis 0.0.1`
-- Schema: 12
+- Schema: 13
 - Mode: static only (no code was run)
 - Scope: full (every file we can read as code)
 - Snapshot: `cba6ce1d98dfe0b5012bf70cc0e5f73700b73588bc6c75ae16a5b38c530e52b5`
@@ -48,7 +48,7 @@ What was analysed, whether the picture is complete, and one count for everything
 - Cross-file links made: 2
 - Unresolved facts not listed as open because their call was followed to its source: 1
 - Facts found: 3
-- Facts by kind: 0 entry, 1 import, 1 call, 0 effect, 0 timer, 0 script, 0 dependency, 1 unresolved, 0 flow
+- Facts by kind: 0 entry, 1 import, 1 call, 0 effect, 0 timer, 0 script, 0 dependency, 1 unresolved, 0 flow, 0 advisory
 
 [Back to the index](#index)
 
@@ -143,6 +143,7 @@ None found.
 Every declared dependency with where its code comes from: registry, git, URL, local path or bundled.
 
 None found.
+- Advisories: not checked. No advisory data was given, so nothing is known about known-bad versions.
 
 [Back to the index](#index)
 

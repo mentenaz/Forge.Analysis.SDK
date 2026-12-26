@@ -146,6 +146,7 @@ impl Fixture {
             files: &files,
             package_facts: &self.pkg,
             not_analysed: &self.na,
+            advisories: &Default::default(),
             unrecorded_skips: self.unrecorded,
         })
         .unwrap()
@@ -162,6 +163,7 @@ fn a_mismatch_between_files_and_inputs_is_an_error_not_a_panic() {
         files: &files,
         package_facts: &[],
         not_analysed: &[],
+        advisories: &Default::default(),
         unrecorded_skips: 0,
     });
     assert_eq!(r.unwrap_err(), BuildError::FileCountMismatch { linked: 2, files: 1 });

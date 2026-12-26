@@ -93,6 +93,14 @@ pub fn findings(report: &Report) -> Vec<Finding> {
         }
     }
 
+    for a in &report.advisories.items {
+        let rule = if a.info.malicious { RuleId::MaliciousDependency } else { RuleId::VulnerableDependency };
+        // One finding for the package version, citing every place it is locked.
+        if let Some(first) = a.places.first() {
+            add(rule, &first.at, a.detail.as_ref(), a.places.iter().map(|p| p.id.clone()).collect());
+        }
+    }
+
     for g in &report.effects {
         let acts = matches!(
             g.effect,

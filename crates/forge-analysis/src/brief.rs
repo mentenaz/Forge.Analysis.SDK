@@ -100,6 +100,19 @@ pub struct Brief {
     /// One entry for each rule that matched, most severe first. A medium or high one gives `review`.
     /// Empty means only that the rules matched nothing.
     pub findings: Vec<BriefFinding>,
+    /// Whether dependencies were compared with advisory data, and how much of them.
+    pub advisories: BriefAdvisories,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BriefAdvisories {
+    /// False when no advisory data was given: nothing is known about the dependencies.
+    pub checked: bool,
+    /// The newest change in the data, `YYYY-MM-DD`; null when not checked.
+    pub data_date: Option<String>,
+    pub packages: u32,
+    /// Lockfiles that were not compared.
+    pub not_checked: u32,
 }
 
 fn count(n: usize) -> u32 {
@@ -291,6 +304,15 @@ pub fn brief(report: &Report) -> Brief {
         files_analysed: report.overview.files_analysed,
         untraced: count(untraced),
         findings,
+        advisories: {
+            let check = &report.advisories.check;
+            BriefAdvisories {
+                checked: check.checked,
+                data_date: check.data_date.as_ref().map(|d| d.text().to_string()),
+                packages: check.packages,
+                not_checked: count(check.not_checked.len()),
+            }
+        },
     }
 }
 
@@ -745,6 +767,8 @@ require(m);
             RuleId::SecretsSent,
             RuleId::DownloadsAndRuns,
             RuleId::RunsEncodedCommand,
+            RuleId::MaliciousDependency,
+            RuleId::VulnerableDependency,
         ] {
             let name = serde_json::to_value(rule).unwrap().as_str().unwrap().to_string();
             // The row also has to give the grades the code gives.

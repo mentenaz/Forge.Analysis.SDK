@@ -20,6 +20,8 @@ mod handles;
 mod decode;
 mod env;
 mod fetchrun;
+mod lockfile;
+pub use lockfile::{analyze_lockfile, is_npm_lockfile, Locked, Lockfile};
 mod leak;
 mod reach;
 mod visitor;

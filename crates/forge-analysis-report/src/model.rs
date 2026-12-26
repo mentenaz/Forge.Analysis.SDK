@@ -3,7 +3,7 @@
 //! No section ever drops an item: a long section is grouped, never cut.
 
 use forge_analysis_schema::{
-    DependencyInfo, Effect, EffectUse, EntryBasis, EntryIssue, FactId, FactKind, FetchedRun, Finding, FlowSink, FnId, Header, Lane,
+    AdvisoryInfo, DependencyInfo, Effect, EffectUse, EntryBasis, EntryIssue, FactId, FactKind, FetchedRun, Finding, FlowSink, FnId, Header, Lane,
     Quoted, RelPath, ScriptTrigger, Span, Timing, UnlinkedReason, UnresolvedReason, UrlValue,
 };
 use serde::Serialize;
@@ -284,6 +284,49 @@ pub struct ScriptItem {
     pub unfollowed: Vec<Quoted>,
 }
 
+/// Shown wherever advisory results are: the sources ask to be credited.
+pub const ADVISORY_CREDIT: &str = "Advisory data from OSV (osv.dev), including the GitHub Advisory Database (CC-BY 4.0) and OpenSSF Malicious Packages (Apache-2.0). Each record keeps its source's licence.";
+
+/// What the advisory check looked at. `checked` false means no advisory data was given.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct AdvisoryCheck {
+    pub checked: bool,
+    /// The newest change in the data, `YYYY-MM-DD`.
+    pub data_date: Option<Quoted>,
+    /// Lockfiles whose packages were compared with the data.
+    pub lockfiles: Vec<Quoted>,
+    /// Lockfiles that were not: another format, unreadable, or over a limit.
+    pub not_checked: Vec<Quoted>,
+    /// Different package versions compared.
+    pub packages: u32,
+    /// Lockfile entries with no registry version to compare.
+    pub entries_skipped: u32,
+    /// Advisory records that could not be read.
+    pub records_unreadable: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AdvisoryItem {
+    /// `name@version`.
+    pub detail: Option<Quoted>,
+    pub info: AdvisoryInfo,
+    /// Every lockfile entry that locks this version.
+    pub places: Vec<AdvisoryPlace>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AdvisoryPlace {
+    pub id: FactId,
+    pub at: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AdvisorySection {
+    pub check: AdvisoryCheck,
+    pub credit: Option<&'static str>,
+    pub items: Vec<AdvisoryItem>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DependencyItem {
     pub id: FactId,
@@ -499,6 +542,7 @@ pub struct Report {
     pub flows: Vec<FlowItem>,
     pub scripts: Vec<ScriptItem>,
     pub dependencies: Vec<DependencyItem>,
+    pub advisories: AdvisorySection,
     pub unresolved: Vec<UnresolvedGroup>,
     pub unlinked: Vec<UnlinkedGroup>,
     pub package_calls: Vec<PackageCalls>,
